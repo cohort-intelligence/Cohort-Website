@@ -1,0 +1,79 @@
+---
+import { LICENSE_URL, REPOSITORY_URL, WEBSITE_REPOSITORY_URL } from '../data/site'
+import { dictionary, type Locale } from '../i18n'
+import Wordmark from './Wordmark.astro'
+
+interface Props {
+  locale: Locale
+}
+
+const t = dictionary(Astro.props.locale)
+---
+
+<footer class="site-footer">
+  <div class="container site-footer-inner">
+    <div class="site-footer-row">
+      <Wordmark id="footer-wordmark" label="Cohort" height={16} />
+      <ul class="site-footer-links">
+        <li>
+          <a href={LICENSE_URL}>{t.footer.license}</a>
+        </li>
+        <li>
+          <a href={REPOSITORY_URL}>{t.footer.repository}</a>
+        </li>
+        <li>
+          <a href={WEBSITE_REPOSITORY_URL}>{t.footer.website}</a>
+        </li>
+      </ul>
+    </div>
+    <p class="site-footer-note">{t.footer.disclaimer}</p>
+  </div>
+</footer>
+
+<style>
+  .site-footer {
+    padding-block: 40px 56px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .site-footer-inner {
+    display: grid;
+    gap: 20px;
+  }
+
+  .site-footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 32px;
+  }
+
+  .site-footer-row :global(.wordmark) {
+    color: var(--muted);
+  }
+
+  .site-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .site-footer-links a {
+    text-decoration: none;
+  }
+
+  .site-footer-links a:hover {
+    color: var(--bright);
+  }
+
+  .site-footer-note {
+    max-width: 80ch;
+    font-size: 12px;
+  }
+</style>

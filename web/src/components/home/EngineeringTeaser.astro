@@ -1,0 +1,28 @@
+---
+import { dictionary, type Locale } from '../../i18n'
+import NoteCards from '../NoteCards.astro'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const t = dictionary(locale)
+---
+
+<section class="section" id="engineering">
+  <div class="container">
+    <p class="eyebrow">{t.engineering.eyebrow}</p>
+    <h2 class="section-title">{t.engineering.title}</h2>
+    <p class="section-lead">{t.engineering.lead}</p>
+    <div class="engineering-cards">
+      <NoteCards locale={locale} />
+    </div>
+  </div>
+</section>
+
+<style>
+  .engineering-cards {
+    margin-top: 40px;
+  }
+</style>

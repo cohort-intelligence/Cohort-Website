@@ -1,0 +1,32 @@
+---
+// A labelled rectangle inside a diagram: a name and optional detail lines.
+interface Props {
+  x: number
+  y: number
+  width: number
+  height: number
+  name: string
+  details?: string[]
+  kind?: 'box' | 'box-strong' | 'box-dashed'
+  /** Centre the name horizontally and vertically; for boxes without details. */
+  centered?: boolean
+}
+
+const { x, y, width, height, name, details = [], kind = 'box', centered = false } = Astro.props
+---
+
+<rect class={kind} x={x + 0.5} y={y + 0.5} width={width - 1} height={height - 1} rx="8"></rect>
+{centered ? (
+  <text class="name" x={x + width / 2} y={y + height / 2 + 4.5} text-anchor="middle">
+    {name}
+  </text>
+) : (
+  <text class="name" x={x + 16} y={y + 28}>
+    {name}
+  </text>
+)}
+{details.map((detail, index) => (
+  <text class="detail" x={x + 16} y={y + 50 + index * 18}>
+    {detail}
+  </text>
+))}

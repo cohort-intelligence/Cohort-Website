@@ -1,0 +1,87 @@
+/*
+ * Dark greyscale and acrylic tokens from the Cohort desktop app
+ * (cohort/src/renderer/tokens.css). Names and values stay identical so the
+ * site and the app read as one product. The site ships the dark theme only.
+ * Colour is reserved for status: --connection-ready is the only hue.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --sidebar: #121212;
+  --raised: #1a1a1a;
+  --input: #101010;
+  --hover: #272727;
+  --text: #e9e9e9;
+  --bright: #ffffff;
+  --muted: #a1a1a1;
+  --border: #2e2e2e;
+  --accent: #f4f4f4;
+  --accent-hover: #d8d8d8;
+  --on-accent: #111111;
+  --border-strong: #707070;
+  --connection-ready: #35b865;
+  --glass-highlight: #ffffff0f;
+  --card-shadow: 0 2px 6px #0002, 0 12px 32px #0002;
+  --popup-shadow: 0 4px 12px #0003, 0 20px 48px #0005;
+  --modal-shadow: 0 8px 24px #0004, 0 32px 88px #0007;
+  --scrollbar: #575757;
+  --acrylic-sidebar: var(--sidebar);
+  --acrylic-navigation: var(--sidebar);
+  --acrylic-surface: var(--raised);
+  --surface-blur: none;
+
+  /* Site-only tokens. */
+  --font-display: 'Outfit', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-body:
+    system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    sans-serif;
+  --font-mono: 'DM Mono', 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+  --chrome-height: 56px;
+  --page-width: 1120px;
+  --prose-width: 720px;
+  --gutter: clamp(20px, 5vw, 40px);
+  --radius: 8px;
+  --radius-large: 12px;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  :root {
+    --acrylic-sidebar: rgb(10 10 10 / 58%);
+    --acrylic-navigation: rgb(18 18 18 / 88%);
+    --acrylic-surface: rgb(30 30 30 / 90%);
+    --surface-blur: blur(24px);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root {
+    --acrylic-sidebar: var(--sidebar);
+    --acrylic-navigation: var(--sidebar);
+    --acrylic-surface: var(--raised);
+    --surface-blur: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border: var(--border-strong);
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --bg: Canvas;
+    --sidebar: Canvas;
+    --raised: Canvas;
+    --input: Field;
+    --hover: ButtonFace;
+    --text: CanvasText;
+    --bright: CanvasText;
+    --muted: GrayText;
+    --border: ButtonBorder;
+    --border-strong: ButtonBorder;
+    --accent: Highlight;
+    --accent-hover: Highlight;
+    --on-accent: HighlightText;
+  }
+}

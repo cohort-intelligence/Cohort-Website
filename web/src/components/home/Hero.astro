@@ -1,0 +1,132 @@
+---
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right'
+import { Image } from 'astro:assets'
+import heroImage from '../../assets/product/hero-dark.png'
+import { REPOSITORY_URL } from '../../data/site'
+import { dictionary, type Locale } from '../../i18n'
+import LogoDraw from '../LogoDraw'
+
+interface Props {
+  locale: Locale
+}
+
+const t = dictionary(Astro.props.locale)
+---
+
+<section class="hero">
+  <div class="container hero-inner">
+    {/* Hides the server-rendered logo until LogoDraw commits its first frame. */}
+    <script is:inline>
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.dataset.logoPending = ''
+        setTimeout(() => delete document.documentElement.dataset.logoPending, 4000)
+      }
+    </script>
+    <LogoDraw client:load label={t.hero.logo} />
+    <h1 class="hero-headline">{t.hero.headline}</h1>
+    <p class="hero-lead">{t.hero.lead}</p>
+    <div class="hero-actions">
+      <a class="button" href="#start">
+        {t.hero.primary}
+      </a>
+      <a class="button button-secondary" href={REPOSITORY_URL}>
+        {t.hero.secondary}
+        <ArrowUpRight size={16} aria-hidden="true" />
+      </a>
+    </div>
+    <ul class="hero-facts">
+      {t.hero.facts.map((fact) => (
+        <li>{fact}</li>
+      ))}
+    </ul>
+    <div class="frame hero-shot">
+      <Image
+        src={heroImage}
+        alt={t.hero.imageAlt}
+        widths={[640, 960, 1280, 1920, heroImage.width]}
+        sizes="(min-width: 1200px) 1120px, calc(100vw - 40px)"
+        loading="eager"
+        fetchpriority="high"
+      />
+    </div>
+  </div>
+</section>
+
+<style>
+  .hero {
+    padding-block: clamp(40px, 7vw, 80px) clamp(56px, 8vw, 96px);
+    background: radial-gradient(70% 420px at 50% 0%, #ffffff0a, transparent);
+  }
+
+  .hero-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+
+  .hero-headline {
+    max-width: 17ch;
+    margin-top: clamp(28px, 4vw, 44px);
+    font-size: clamp(34px, 5.6vw, 60px);
+  }
+
+  :lang(zh) .hero-headline {
+    max-width: none;
+    font-size: clamp(30px, 4.8vw, 52px);
+  }
+
+  .hero-lead {
+    max-width: 62ch;
+    margin-top: 20px;
+    color: var(--muted);
+    font-size: clamp(16px, 1.6vw, 18px);
+  }
+
+  :lang(zh) .hero-lead {
+    max-width: 36em;
+  }
+
+  .hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 32px;
+  }
+
+  .hero-facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 20px;
+    margin: 24px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+
+  .hero-facts li + li::before {
+    content: '/';
+    margin-right: 20px;
+    color: var(--border-strong);
+  }
+
+  .hero-shot {
+    width: 100%;
+    margin-top: clamp(40px, 6vw, 72px);
+  }
+
+  @media (max-width: 520px) {
+    .hero-facts {
+      flex-direction: column;
+    }
+
+    .hero-facts li + li::before {
+      content: none;
+    }
+  }
+</style>

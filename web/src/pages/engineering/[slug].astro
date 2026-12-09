@@ -1,0 +1,12 @@
+---
+import { notes } from '../../lib/engineering'
+import NotePage from '../../views/NotePage.astro'
+
+export async function getStaticPaths() {
+  return (await notes('en')).map((note) => ({ params: { slug: note.slug } }))
+}
+
+const { slug } = Astro.params
+---
+
+<NotePage locale="en" slug={slug} />

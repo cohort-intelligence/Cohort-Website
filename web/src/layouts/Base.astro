@@ -1,0 +1,94 @@
+---
+import '@fontsource/outfit/latin-400.css'
+import '@fontsource/outfit/latin-500.css'
+import '@fontsource/dm-mono/latin-400.css'
+import '../styles/global.css'
+import { getImage } from 'astro:assets'
+import appIcon from '../assets/brand/app-icon.png'
+import heroImage from '../assets/product/hero-dark.png'
+import Footer from '../components/Footer.astro'
+import Nav from '../components/Nav.astro'
+import { DEFAULT_LOCALE, LANGUAGE_TAG, LOCALES, dictionary, localePath, type Locale } from '../i18n'
+
+interface Props {
+  locale: Locale
+  /** Locale-neutral route of this page, for example `/engineering/providers/`. */
+  route: string
+  title: string
+  description: string
+}
+
+const { locale, route, title, description } = Astro.props
+const t = dictionary(locale)
+const base = import.meta.env.BASE_URL
+const absolute = (path: string): string => new URL(path, Astro.site).href
+
+const icon = await getImage({ src: appIcon, width: 64, height: 64, format: 'png' })
+const touchIcon = await getImage({ src: appIcon, width: 180, height: 180, format: 'png' })
+const share = await getImage({ src: heroImage, width: 1200, format: 'png' })
+---
+
+<!doctype html>
+<html lang={LANGUAGE_TAG[locale]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={absolute(localePath(locale, route, base))} />
+    {LOCALES.map((entry) => (
+      <link
+        rel="alternate"
+        hreflang={LANGUAGE_TAG[entry]}
+        href={absolute(localePath(entry, route, base))}
+      />
+    ))}
+    <link
+      rel="alternate"
+      hreflang="x-default"
+      href={absolute(localePath(DEFAULT_LOCALE, route, base))}
+    />
+    <link rel="icon" type="image/png" href={icon.src} />
+    <link rel="apple-touch-icon" href={touchIcon.src} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Cohort" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={absolute(localePath(locale, route, base))} />
+    <meta property="og:image" content={absolute(share.src)} />
+    <meta property="og:locale" content={locale === 'zh' ? 'zh_CN' : 'en_US'} />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">
+      {t.nav.skip}
+    </a>
+    <Nav locale={locale} route={route} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer locale={locale} />
+  </body>
+</html>
+
+<style>
+  .skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 20;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    color: var(--on-accent);
+    background: var(--accent);
+    font-size: 14px;
+    text-decoration: none;
+    transform: translateY(-200%);
+  }
+
+  .skip-link:focus {
+    transform: none;
+  }
+</style>

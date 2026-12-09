@@ -1,0 +1,28 @@
+---
+import Ecosystem from '../components/home/Ecosystem.astro'
+import EngineeringTeaser from '../components/home/EngineeringTeaser.astro'
+import Features from '../components/home/Features.astro'
+import Hero from '../components/home/Hero.astro'
+import Start from '../components/home/Start.astro'
+import Team from '../components/home/Team.astro'
+import Why from '../components/home/Why.astro'
+import { dictionary, type Locale } from '../i18n'
+import Base from '../layouts/Base.astro'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const t = dictionary(locale)
+---
+
+<Base locale={locale} route="/" title={t.meta.title} description={t.meta.description}>
+  <Hero locale={locale} />
+  <Why locale={locale} />
+  <Features locale={locale} />
+  <Ecosystem locale={locale} />
+  <Start locale={locale} />
+  <EngineeringTeaser locale={locale} />
+  <Team locale={locale} />
+</Base>

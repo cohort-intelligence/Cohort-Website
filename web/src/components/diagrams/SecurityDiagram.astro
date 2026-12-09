@@ -1,0 +1,66 @@
+---
+import Arrowhead from './Arrowhead.astro'
+import Box from './Box.astro'
+import './diagram.css'
+
+interface Props {
+  label: string
+}
+
+const boxWidth = 172
+const boxGap = 24
+const left = (index: number): number => index * (boxWidth + boxGap)
+
+const save = [
+  ['Settings form', 'write-only input'],
+  ['v1 envelope', 'id · name · binding'],
+  ['safeStorage', 'DPAPI · Keychain'],
+  ['Ciphertext on disk', 'no plaintext fallback'],
+]
+const run = [
+  ['Decrypt + verify', 'id · name · binding'],
+  ['Child environment', 'allowlist + connection'],
+  ['Harness process', 'never argv or config'],
+  ['Redaction', 'output · logs · errors'],
+]
+const rows = [
+  { title: 'SAVE', top: 24, steps: save },
+  { title: 'RUN', top: 152, steps: run },
+]
+---
+
+<svg class="diagram" viewBox="0 0 760 228" role="img" aria-label={Astro.props.label}>
+  <Arrowhead />
+  {rows.map((row) => (
+    <>
+      <text class="detail caps" x="0" y={row.top - 10}>
+        {row.title}
+      </text>
+      {row.steps.map(([name = '', detail = ''], index) => (
+        <>
+          <Box
+            x={left(index)}
+            y={row.top}
+            width={boxWidth}
+            height={76}
+            name={name}
+            details={[detail]}
+            kind={name === 'Child environment' ? 'box-strong' : 'box'}
+          />
+          {index > 0 && (
+            <path
+              class="wire"
+              d={`M ${left(index) - boxGap} ${row.top + 38.5} H ${left(index) - 1}`}
+              marker-end="url(#diagram-arrow)"
+            />
+          )}
+        </>
+      ))}
+    </>
+  ))}
+  <path
+    class="wire wire-dashed"
+    d={`M ${left(3) + boxWidth / 2}.5 100 V 126.5 H ${boxWidth / 2}.5 V 151`}
+    marker-end="url(#diagram-arrow)"
+  ></path>
+</svg>

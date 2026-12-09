@@ -1,0 +1,81 @@
+---
+import { team } from '../../data/team'
+import { dictionary, type Locale } from '../../i18n'
+
+interface Props {
+  locale: Locale
+}
+
+const t = dictionary(Astro.props.locale)
+---
+
+<section class="section" id="team">
+  <div class="container team">
+    <div>
+      <p class="eyebrow">{t.team.eyebrow}</p>
+      <h2 class="section-title">{t.team.title}</h2>
+      <p class="section-lead">{t.team.lead}</p>
+    </div>
+    <ul class="team-list">
+      {team.map((member) => (
+        <li>
+          <span class="team-name">{member.name ?? `@${member.github}`}</span>
+          <a href={`https://github.com/${member.github}`}>
+            {member.name ? `@${member.github}` : 'GitHub'}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .team {
+    display: grid;
+    gap: 32px 64px;
+    align-items: end;
+  }
+
+  .team-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .team-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    padding-block: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  .team-list li:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .team-name {
+    color: var(--bright);
+    font-family: var(--font-display);
+    font-size: 18px;
+  }
+
+  .team-list a {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    text-decoration: none;
+  }
+
+  .team-list a:hover {
+    color: var(--bright);
+  }
+
+  @media (min-width: 900px) {
+    .team {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

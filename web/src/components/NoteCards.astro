@@ -1,0 +1,88 @@
+---
+import ArrowRight from '@lucide/astro/icons/arrow-right'
+import { dictionary, localePath, type Locale } from '../i18n'
+import { notes } from '../lib/engineering'
+
+interface Props {
+  locale: Locale
+}
+
+const { locale } = Astro.props
+const t = dictionary(locale)
+const base = import.meta.env.BASE_URL
+const entries = await notes(locale)
+---
+
+<ul class="note-cards">
+  {entries.map((note, index) => (
+    <li>
+      <a href={localePath(locale, note.route, base)}>
+        <span class="note-card-index" aria-hidden="true">
+          {String(index + 1).padStart(2, '0')}
+        </span>
+        <h3>{note.entry.data.title}</h3>
+        <p>{note.entry.data.summary}</p>
+        <span class="note-card-more">
+          {t.engineering.read}
+          <ArrowRight size={14} aria-hidden="true" />
+        </span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .note-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .note-cards a {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 24px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-large);
+    background: var(--sidebar);
+    text-decoration: none;
+    transition:
+      border-color 120ms ease,
+      background-color 120ms ease;
+  }
+
+  .note-cards a:hover {
+    border-color: var(--border-strong);
+    background: var(--raised);
+  }
+
+  .note-card-index {
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .note-cards h3 {
+    margin-top: 32px;
+    font-size: 20px;
+  }
+
+  .note-cards p {
+    margin-block: 8px 24px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .note-card-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: auto;
+    color: var(--text);
+    font-size: 14px;
+  }
+</style>
