@@ -1,9 +1,6 @@
 @description('Azure region where the App Service plan, web app, and staging slot are deployed.')
 param location string
 
-@description('Logical regional target identifier (for example, eastasia).')
-param target string
-
 @description('Name of the Linux App Service plan.')
 param appServicePlanName string
 
@@ -52,7 +49,7 @@ var commonTags = union(
   {
     application: 'cohort-website'
     managedBy: 'bicep'
-    target: target
+    target: location
   },
   tags
 )
@@ -166,13 +163,5 @@ resource stagingSlotFtpBasicAuth 'Microsoft.Web/sites/slots/basicPublishingCrede
   }
 }
 
-output location string = location
-output target string = target
-output appServicePlanId string = appServicePlan.id
-output appServicePlanName string = appServicePlan.name
-output webAppId string = webApp.id
-output webAppName string = webApp.name
-output stagingSlotId string = stagingSlot.id
-output stagingSlotName string = stagingSlot.name
 output productionDefaultHostName string = webApp.properties.defaultHostName
 output stagingDefaultHostName string = stagingSlot.properties.defaultHostName

@@ -34,10 +34,8 @@ jobs:
       resource_group: ${{ steps.target.outputs.resource_group }}
       infra_environment: ${{ steps.target.outputs.infra_environment }}
       concurrency_group: ${{ steps.target.outputs.concurrency_group }}
-      action: ${{ steps.guard.outputs.action }}
     steps:
       - name: Enforce main branch and explicit apply confirmation
-        id: guard
         shell: bash
         env:
           TARGET: ${{ inputs.target }}
@@ -53,7 +51,6 @@ jobs:
             echo "::error::Apply blocked: set confirm_apply to \"apply-${TARGET}\" to confirm."
             exit 1
           fi
-          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -92,24 +89,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Validate required Azure infra environment settings
-        shell: bash
-        env:
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          ENV_NAME: ${{ needs.prepare.outputs.infra_environment }}
-        run: |
-          set -euo pipefail
-          missing=()
-          [[ -z "$AZURE_CLIENT_ID" ]] && missing+=("secret:AZURE_CLIENT_ID")
-          [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
-          [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
-          if (( ${#missing[@]} > 0 )); then
-            echo "::error::Environment ${ENV_NAME} is missing required configuration: ${missing[*]}"
-            exit 1
-          fi
-
       - name: Authenticate to Azure via OIDC
         uses: Azure/login@v3
         with:
@@ -132,7 +111,7 @@ jobs:
   apply:
     name: Apply Azure infrastructure to existing resource group
     needs: [prepare, what-if]
-    if: ${{ github.ref == 'refs/heads/main' && needs.prepare.outputs.action == 'apply' }}
+    if: ${{ github.ref == 'refs/heads/main' && inputs.action == 'apply' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

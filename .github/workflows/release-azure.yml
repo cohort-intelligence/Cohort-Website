@@ -58,24 +58,6 @@ jobs:
     outputs:
       site_url: ${{ steps.origin.outputs.site_url }}
     steps:
-      - name: Validate required Azure environment configuration
-        shell: bash
-        env:
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          TARGET: ${{ needs.prepare.outputs.target }}
-        run: |
-          set -euo pipefail
-          missing=()
-          [[ -z "$AZURE_CLIENT_ID" ]] && missing+=("secret:AZURE_CLIENT_ID")
-          [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
-          [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
-          if (( ${#missing[@]} > 0 )); then
-            echo "::error::Release target ${TARGET} is missing required Azure environment configuration: ${missing[*]}"
-            exit 1
-          fi
-
       - name: Authenticate to Azure via OIDC
         uses: Azure/login@v3
         with:

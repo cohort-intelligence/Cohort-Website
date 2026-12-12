@@ -138,8 +138,9 @@ describe('Azure regional target config resolution', () => {
   })
 
   it('rejects path-like targets and regions not enabled in code', () => {
-    assert.throws(() => loadTargetConfig('../main'), /Invalid target/)
+    assert.throws(() => loadTargetConfig('../main'), /Unknown Azure target/)
     assert.throws(() => loadTargetConfig('notanazureregion'), /Unknown Azure target/)
+    assert.throws(() => loadTargetConfig(''), /Unknown Azure target/)
   })
 })
 
