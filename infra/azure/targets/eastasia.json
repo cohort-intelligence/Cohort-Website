@@ -1,0 +1,9 @@
+{
+  "target": "eastasia",
+  "location": "eastasia",
+  "bicepparam": "infra/azure/targets/eastasia.bicepparam",
+  "releaseEnvironment": "azure-release-eastasia",
+  "infraEnvironment": "azure-infra-eastasia",
+  "concurrencyGroup": "azure-target-eastasia",
+  "siteUrlVar": "AZURE_SITE_URL_EASTASIA"
+}

@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and verify package
+    uses: ./.github/workflows/reusable-build.yml
+    with:
+      site_url: ${{ vars.AZURE_SITE_URL_EASTASIA || vars.AZURE_SITE_URL || '' }}
+      allow_placeholder_site_url: true
+      upload_artifact: false

@@ -1,0 +1,203 @@
+name: Infra Azure
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Regional Azure target (maps to infra/azure/targets/<target>.json)
+        required: true
+        type: choice
+        default: eastasia
+        options:
+          - eastasia
+      action:
+        description: Operation to run against the existing target resource group
+        required: true
+        type: choice
+        default: what-if
+        options:
+          - what-if
+          - apply
+      confirm_apply:
+        description: Required only for apply. Type "apply-<target>" (for example, apply-eastasia).
+        required: false
+        type: string
+        default: ''
+
+permissions: {}
+
+jobs:
+  prepare:
+    name: Validate Bicep and infra parameters
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      target: ${{ steps.target.outputs.target }}
+      location: ${{ steps.target.outputs.location }}
+      bicepparam: ${{ steps.target.outputs.bicepparam }}
+      infra_environment: ${{ steps.target.outputs.infra_environment }}
+      concurrency_group: ${{ steps.target.outputs.concurrency_group }}
+      action: ${{ steps.guard.outputs.action }}
+    steps:
+      - name: Enforce main branch and explicit apply confirmation
+        id: guard
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+          ACTION: ${{ inputs.action }}
+          CONFIRM_APPLY: ${{ inputs.confirm_apply }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "::error::Azure infrastructure workflows must run from refs/heads/main (got ${GITHUB_REF})."
+            exit 1
+          fi
+          if [[ "$ACTION" == "apply" && "$CONFIRM_APPLY" != "apply-${TARGET}" ]]; then
+            echo "::error::Apply blocked: set confirm_apply to \"apply-${TARGET}\" to confirm."
+            exit 1
+          fi
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Resolve target metadata
+        id: target
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          node deploy/azure/resolve-target.mjs "$TARGET" --github-output
+
+      - name: Compile and lint Bicep offline
+        shell: bash
+        env:
+          BICEPPARAM: ${{ steps.target.outputs.bicepparam }}
+        run: |
+          set -euo pipefail
+          az bicep build --file infra/azure/main.bicep --stdout > /dev/null
+          az bicep lint --file infra/azure/main.bicep
+          az bicep build-params --file "$BICEPPARAM" --stdout > /dev/null
+
+  what-if:
+    name: Run Azure ARM what-if
+    needs: prepare
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ needs.prepare.outputs.infra_environment }}
+    concurrency:
+      group: azure-infra-whatif-${{ needs.prepare.outputs.target }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate required Azure infra environment settings
+        shell: bash
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          ENV_NAME: ${{ needs.prepare.outputs.infra_environment }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [[ -z "$AZURE_CLIENT_ID" ]] && missing+=("secret:AZURE_CLIENT_ID")
+          [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
+          [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
+          [[ -z "$AZURE_RESOURCE_GROUP" ]] && missing+=("var:AZURE_RESOURCE_GROUP")
+          [[ -z "$AZURE_WEBAPP_NAME" ]] && missing+=("var:AZURE_WEBAPP_NAME")
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Environment ${ENV_NAME} is missing required configuration: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Authenticate to Azure via OIDC
+        uses: Azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Preview resource group deployment with what-if
+        shell: bash
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_APP_SERVICE_PLAN_NAME: ${{ vars.AZURE_APP_SERVICE_PLAN_NAME }}
+          BICEPPARAM: ${{ needs.prepare.outputs.bicepparam }}
+        run: |
+          set -euo pipefail
+          [[ -z "${AZURE_APP_SERVICE_PLAN_NAME:-}" ]] && unset AZURE_APP_SERVICE_PLAN_NAME
+          az deployment group what-if \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --parameters "$BICEPPARAM"
+
+  apply:
+    name: Apply Azure infrastructure to existing resource group
+    needs: [prepare, what-if]
+    if: ${{ github.ref == 'refs/heads/main' && needs.prepare.outputs.action == 'apply' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: ${{ needs.prepare.outputs.infra_environment }}
+    concurrency:
+      group: ${{ needs.prepare.outputs.concurrency_group }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Authenticate to Azure via OIDC
+        uses: Azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy Bicep into existing resource group
+        id: deploy
+        shell: bash
+        env:
+          TARGET: ${{ needs.prepare.outputs.target }}
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_APP_SERVICE_PLAN_NAME: ${{ vars.AZURE_APP_SERVICE_PLAN_NAME }}
+          BICEPPARAM: ${{ needs.prepare.outputs.bicepparam }}
+        run: |
+          set -euo pipefail
+          [[ -z "${AZURE_APP_SERVICE_PLAN_NAME:-}" ]] && unset AZURE_APP_SERVICE_PLAN_NAME
+          outputs_json=$(az deployment group create \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "cohort-web-${TARGET}-${GITHUB_RUN_ID}" \
+            --parameters "$BICEPPARAM" \
+            --query properties.outputs \
+            -o json)
+          prod_host=$(jq -er '.productionDefaultHostName.value | select(length > 0)' <<< "$outputs_json")
+          staging_host=$(jq -er '.stagingDefaultHostName.value | select(length > 0)' <<< "$outputs_json")
+          echo "prod_host=$prod_host" >> "$GITHUB_OUTPUT"
+          echo "staging_host=$staging_host" >> "$GITHUB_OUTPUT"
+
+      - name: Write infrastructure deployment summary
+        shell: bash
+        env:
+          TARGET: ${{ needs.prepare.outputs.target }}
+          LOCATION: ${{ needs.prepare.outputs.location }}
+          PROD_HOST: ${{ steps.deploy.outputs.prod_host }}
+          STAGING_HOST: ${{ steps.deploy.outputs.staging_host }}
+        run: |
+          cat <<EOF >> "$GITHUB_STEP_SUMMARY"
+          ### Azure Infra Apply Summary (${TARGET} / ${LOCATION})
+          - **Production default host:** https://${PROD_HOST}
+          - **Staging default host:** https://${STAGING_HOST}
+          EOF

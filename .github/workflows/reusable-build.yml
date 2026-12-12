@@ -1,0 +1,148 @@
+name: Reusable Build and Package
+
+on:
+  workflow_call:
+    inputs:
+      site_url:
+        description: Final HTTPS site origin (e.g. https://cohort.example.com). Empty is allowed only when allow_placeholder_site_url is true.
+        required: false
+        type: string
+        default: ''
+      allow_placeholder_site_url:
+        description: Allow CI-only *.invalid placeholder origin when site_url is empty or a placeholder.
+        required: false
+        type: boolean
+        default: false
+      upload_artifact:
+        description: Upload the verified Azure deployment ZIP and SHA-256 checksum as a workflow artifact.
+        required: false
+        type: boolean
+        default: false
+      artifact_name:
+        description: Workflow artifact name when upload_artifact is true.
+        required: false
+        type: string
+        default: azure-web-package
+      artifact_retention_days:
+        description: Retention period in days for the uploaded ZIP artifact.
+        required: false
+        type: number
+        default: 30
+    outputs:
+      site_url:
+        description: Validated HTTPS site origin baked into the Astro build.
+        value: ${{ jobs.build.outputs.site_url }}
+      artifact_name:
+        description: Uploaded artifact name (empty when upload_artifact is false).
+        value: ${{ jobs.build.outputs.artifact_name }}
+      package_sha256:
+        description: SHA-256 checksum of the packaged Azure deployment ZIP.
+        value: ${{ jobs.build.outputs.package_sha256 }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, test, and verify Azure package
+    runs-on: ubuntu-latest
+    outputs:
+      site_url: ${{ steps.origin.outputs.site_url }}
+      artifact_name: ${{ steps.package.outputs.artifact_name }}
+      package_sha256: ${{ steps.package.outputs.package_sha256 }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Validate build-time SITE_URL
+        id: origin
+        shell: bash
+        env:
+          RAW_SITE_URL: ${{ inputs.site_url }}
+          ALLOW_PLACEHOLDER: ${{ inputs.allow_placeholder_site_url }}
+        run: |
+          set -euo pipefail
+          args=(--validate "$RAW_SITE_URL")
+          if [[ "$ALLOW_PLACEHOLDER" == "true" ]]; then
+            args+=(--allow-placeholder)
+          fi
+          validated=$(node deploy/azure/origin.mjs "${args[@]}")
+          echo "site_url=$validated" >> "$GITHUB_OUTPUT"
+          echo "Validated SITE_URL=$validated (BASE_PATH=/)"
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Run Astro typecheck
+        run: pnpm check
+
+      - name: Run unit and deployment tests
+        run: pnpm test
+
+      - name: Build production Astro site for Azure
+        run: pnpm build
+        env:
+          SITE_URL: ${{ steps.origin.outputs.site_url }}
+          BASE_PATH: /
+
+      - name: Package self-contained Azure deployment ZIP
+        id: package
+        shell: bash
+        env:
+          UPLOAD_ARTIFACT: ${{ inputs.upload_artifact }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          pnpm azure:package
+          sha=$(awk '{print $1}' dist/azure/cohort-website.zip.sha256)
+          echo "package_sha256=$sha" >> "$GITHUB_OUTPUT"
+          if [[ "$UPLOAD_ARTIFACT" == "true" ]]; then
+            echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "artifact_name=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify unzipped Azure runtime and smoke checks
+        shell: bash
+        env:
+          SITE_URL: ${{ steps.origin.outputs.site_url }}
+        run: |
+          set -euo pipefail
+          node deploy/azure/verify-package.mjs \
+            --zip dist/azure/cohort-website.zip \
+            --expected-origin "$SITE_URL"
+
+      - name: Upload verified Azure deployment ZIP
+        if: ${{ inputs.upload_artifact }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: |
+            dist/azure/cohort-website.zip
+            dist/azure/cohort-website.zip.sha256
+          if-no-files-found: error
+          retention-days: ${{ inputs.artifact_retention_days }}
+          compression-level: 0
+
+  validate-bicep:
+    name: Validate Azure Bicep offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile and lint Bicep templates and target params
+        shell: bash
+        run: |
+          az bicep build --file infra/azure/main.bicep --stdout > /dev/null
+          az bicep lint --file infra/azure/main.bicep
+          az bicep build --file infra/azure/bootstrap/oidc-identity.bicep --stdout > /dev/null
+          az bicep lint --file infra/azure/bootstrap/oidc-identity.bicep
+          for param_file in infra/azure/targets/*.bicepparam; do
+            az bicep build-params --file "$param_file" --stdout > /dev/null
+          done

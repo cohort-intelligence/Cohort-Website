@@ -11,11 +11,17 @@
     "build": "pnpm --filter web build",
     "preview": "pnpm --filter web preview",
     "check": "pnpm --filter web check",
-    "test": "pnpm --filter web test",
+    "test": "pnpm --filter web test && node --test deploy/azure/test/*.test.mjs",
     "test:e2e": "pnpm --filter web test:e2e",
     "sync-assets": "pnpm --filter web sync-assets",
+    "azure:package": "node deploy/azure/build-package.mjs",
+    "azure:verify": "node deploy/azure/verify-package.mjs",
+    "azure:smoke": "node deploy/azure/smoke.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "sirv": "3.0.2"
   },
   "devDependencies": {
     "prettier": "3.8.1",
