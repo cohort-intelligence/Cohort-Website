@@ -1,6 +1,6 @@
 # Azure Linux App Service Deployment Runbook
 
-This repository deploys the static Astro site to **Azure Linux App Service** (Standard `S1` with a `staging` deployment slot) while keeping **GitHub Pages** available as an independent manual workflow.
+This repository deploys the static Astro site to **Azure Linux App Service** (Premium v3 `P0v3` with a `staging` deployment slot) while keeping **GitHub Pages** available as an independent manual workflow.
 
 Normal pushes to `main` run CI validation only and never write to Azure or GitHub Pages.
 
