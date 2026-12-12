@@ -1,8 +1,7 @@
-name: Deploy
+name: Deploy Pages
 
+# Manual-only so normal pushes to main never publish to GitHub Pages.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
