@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Regional Azure target (maps to infra/azure/targets/<target>.json)
+        description: Azure region enabled in deploy/azure/resolve-target.mjs
         required: true
-        type: choice
-        default: eastasia
-        options:
-          - eastasia
+        type: string
+      site_url:
+        description: Optional custom HTTPS origin. Defaults to the production App Service hostname.
+        required: false
+        type: string
 
 permissions: {}
 
@@ -21,10 +22,9 @@ jobs:
       contents: read
     outputs:
       target: ${{ steps.target.outputs.target }}
-      location: ${{ steps.target.outputs.location }}
-      release_environment: ${{ steps.target.outputs.release_environment }}
       concurrency_group: ${{ steps.target.outputs.concurrency_group }}
-      site_url_var: ${{ steps.target.outputs.site_url_var }}
+      resource_group: ${{ steps.target.outputs.resource_group }}
+      web_app_name: ${{ steps.target.outputs.web_app_name }}
     steps:
       - name: Enforce main branch for Azure releases
         shell: bash
@@ -47,30 +47,67 @@ jobs:
           TARGET: ${{ inputs.target }}
         run: node deploy/azure/resolve-target.mjs "$TARGET" --github-output
 
+  resolve-origin:
+    name: Read the production hostname from Azure
+    needs: prepare
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment: cohort-website-release-environment
+    outputs:
+      site_url: ${{ steps.origin.outputs.site_url }}
+    steps:
+      - name: Authenticate to Azure via OIDC
+        uses: Azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Resolve production site URL
+        id: origin
+        shell: bash
+        env:
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
+        run: |
+          set -euo pipefail
+          prod_host=$(az webapp show \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$WEB_APP_NAME" \
+            --query defaultHostName \
+            -o tsv)
+          if [[ ! "$prod_host" =~ ^[[:alnum:]-]+(\.[[:alnum:]-]+)+$ ]]; then
+            echo "::error::Azure did not return a valid production hostname for ${WEB_APP_NAME}."
+            exit 1
+          fi
+          printf 'site_url=https://%s\n' "$prod_host" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build and verify release ZIP
-    needs: prepare
+    needs: [prepare, resolve-origin]
     if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-build.yml
     with:
-      site_url: ${{ vars[needs.prepare.outputs.site_url_var] || vars.AZURE_SITE_URL || '' }}
+      site_url: ${{ inputs.site_url || needs.resolve-origin.outputs.site_url }}
       allow_placeholder_site_url: false
       upload_artifact: true
-      artifact_name: azure-web-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact_name: azure-web-${{ needs.prepare.outputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
       artifact_retention_days: 90
 
   deploy:
     name: Deploy to staging, smoke, swap to production
-    needs: [prepare, build]
+    needs: [prepare, resolve-origin, build]
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     environment:
-      name: ${{ needs.prepare.outputs.release_environment }}
+      name: cohort-website-release-environment
       url: ${{ needs.build.outputs.site_url }}
     concurrency:
       group: ${{ needs.prepare.outputs.concurrency_group }}
@@ -80,28 +117,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-
-      - name: Validate required Azure environment configuration
-        shell: bash
-        env:
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-          ENV_NAME: ${{ needs.prepare.outputs.release_environment }}
-        run: |
-          set -euo pipefail
-          missing=()
-          [[ -z "$AZURE_CLIENT_ID" ]] && missing+=("secret:AZURE_CLIENT_ID")
-          [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
-          [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
-          [[ -z "$AZURE_RESOURCE_GROUP" ]] && missing+=("var:AZURE_RESOURCE_GROUP")
-          [[ -z "$AZURE_WEBAPP_NAME" ]] && missing+=("var:AZURE_WEBAPP_NAME")
-          if (( ${#missing[@]} > 0 )); then
-            echo "::error::Environment ${ENV_NAME} is missing required configuration: ${missing[*]}"
-            exit 1
-          fi
 
       - name: Download exact verified ZIP from this run
         uses: actions/download-artifact@v8
@@ -140,24 +155,29 @@ jobs:
         id: hosts
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
+          DEFAULT_SITE_URL: ${{ needs.resolve-origin.outputs.site_url }}
         run: |
           set -euo pipefail
           staging_host=$(az webapp show \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --query defaultHostName \
             -o tsv)
           prod_host=$(az webapp show \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$WEB_APP_NAME" \
             --query defaultHostName \
             -o tsv)
           if [[ -z "$staging_host" || -z "$prod_host" ]]; then
-            echo "::error::Failed to resolve staging or production defaultHostName for ${AZURE_WEBAPP_NAME}."
+            echo "::error::Failed to resolve staging or production defaultHostName for ${WEB_APP_NAME}."
+            exit 1
+          fi
+          if [[ "https://${prod_host}" != "$DEFAULT_SITE_URL" ]]; then
+            echo "::error::The production hostname changed after resolving the build origin. Re-run Release Azure."
             exit 1
           fi
           echo "staging_host=$staging_host" >> "$GITHUB_OUTPUT"
@@ -167,14 +187,14 @@ jobs:
       - name: Deploy verified ZIP to staging slot (no remote build)
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           az webapp deploy \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --src-path dist/azure/cohort-website.zip \
             --type zip \
@@ -200,14 +220,14 @@ jobs:
       - name: Swap verified staging slot into production
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           az webapp deployment slot swap \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --target-slot production
 
@@ -230,7 +250,8 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
-          LOCATION: ${{ needs.prepare.outputs.location }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name }}
           PACKAGE_SHA256: ${{ needs.build.outputs.package_sha256 }}
           SITE_URL: ${{ needs.build.outputs.site_url }}
@@ -240,7 +261,9 @@ jobs:
           staging_display="${STAGING_HOST:+https://${STAGING_HOST}}"
           prod_display="${PROD_HOST:+https://${PROD_HOST}}"
           cat <<EOF >> "$GITHUB_STEP_SUMMARY"
-          ### Azure Release Summary (${TARGET} / ${LOCATION})
+          ### Azure Release Summary (${TARGET})
+          - **Resource group:** ${RESOURCE_GROUP}
+          - **Web App:** ${WEB_APP_NAME}
           - **Commit:** \`${GITHUB_SHA}\`
           - **Artifact (LKG archive):** \`${ARTIFACT_NAME}\`
           - **ZIP SHA-256:** \`${PACKAGE_SHA256}\`

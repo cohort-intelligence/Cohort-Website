@@ -136,13 +136,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Compile and lint Bicep templates and target params
+      - name: Compile and lint Bicep templates
         shell: bash
         run: |
           az bicep build --file infra/azure/main.bicep --stdout > /dev/null
           az bicep lint --file infra/azure/main.bicep
           az bicep build --file infra/azure/bootstrap/oidc-identity.bicep --stdout > /dev/null
           az bicep lint --file infra/azure/bootstrap/oidc-identity.bicep
-          for param_file in infra/azure/targets/*.bicepparam; do
-            az bicep build-params --file "$param_file" --stdout > /dev/null
-          done

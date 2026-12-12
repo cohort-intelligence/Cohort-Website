@@ -1,18 +1,18 @@
 # Azure Linux App Service Deployment Runbook
 
-This repository deploys the static Astro site to **Azure Linux App Service** (Standard `S1` with a `staging` deployment slot) while keeping **GitHub Pages** available as an independent manual workflow.
+This repository deploys the static Astro site to **Azure Linux App Service** (Premium v3 `P0v3` with a `staging` deployment slot) while keeping **GitHub Pages** available as an independent manual workflow.
 
 Normal pushes to `main` run CI validation only and never write to Azure or GitHub Pages.
 
 ## Workflow Topology
 
-| Workflow       | File                                   | Trigger                                   | Azure / Pages Auth                                 | Purpose                                                                                                                                                  |
-| -------------- | -------------------------------------- | ----------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| CI             | `.github/workflows/ci.yml`             | PR, push to `main`                        | None                                               | Calls the shared build and validation workflow                                                                                                           |
-| Reusable Build | `.github/workflows/reusable-build.yml` | `workflow_call` only                      | None                                               | Frozen install, format, Astro check, tests, Astro build (`BASE_PATH=/`), ZIP packaging, unzipped runtime smoke, and offline Bicep validation             |
-| Release Azure  | `.github/workflows/release-azure.yml`  | `workflow_dispatch` only (`main`-guarded) | OIDC (`id-token: write` on `deploy` job only)      | Builds verified ZIP via shared build, deploys same run's ZIP to `staging`, runs bounded smoke checks, swaps `staging -> production`, smokes `production` |
-| Infra Azure    | `.github/workflows/infra-azure.yml`    | `workflow_dispatch` only (`main`-guarded) | OIDC (`id-token: write` on `what-if`/`apply` jobs) | Provisions/updates Plan, Web App, and `staging` slot in an existing Resource Group (`what-if` or confirmed `apply`)                                      |
-| Deploy Pages   | `.github/workflows/deploy.yml`         | `workflow_dispatch` only                  | GitHub Pages OIDC                                  | Preserves existing GitHub Pages publishing when explicitly triggered                                                                                     |
+| Workflow       | File                                   | Trigger                                   | Azure / Pages Auth                                 | Purpose                                                                                                                                      |
+| -------------- | -------------------------------------- | ----------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| CI             | `.github/workflows/ci.yml`             | PR, push to `main`                        | None                                               | Calls the shared build and validation workflow                                                                                               |
+| Reusable Build | `.github/workflows/reusable-build.yml` | `workflow_call` only                      | None                                               | Frozen install, format, Astro check, tests, Astro build (`BASE_PATH=/`), ZIP packaging, unzipped runtime smoke, and offline Bicep validation |
+| Release Azure  | `.github/workflows/release-azure.yml`  | `workflow_dispatch` only (`main`-guarded) | OIDC on protected hostname lookup and deploy jobs  | Resolves the Azure origin, builds and verifies the ZIP, deploys to `staging`, verifies it, swaps to production, and verifies again           |
+| Infra Azure    | `.github/workflows/infra-azure.yml`    | `workflow_dispatch` only (`main`-guarded) | OIDC (`id-token: write` on `what-if`/`apply` jobs) | Provisions/updates Plan, Web App, and `staging` slot in an existing Resource Group (`what-if` or confirmed `apply`)                          |
+| Deploy Pages   | `.github/workflows/deploy.yml`         | `workflow_dispatch` only                  | GitHub Pages OIDC                                  | Preserves existing GitHub Pages publishing when explicitly triggered                                                                         |
 
 ## Runtime Packaging Contract
 
@@ -33,55 +33,60 @@ No subscription, tenant, or client GUIDs are stored in source control. Configure
 
 ### 1. GitHub Environments & Branch Rules
 
-For the initial `eastasia` regional target, create **two separate protected GitHub Environments** — both restricted to the `main` branch with required reviewers:
+Create **two separate protected GitHub Environments**, both restricted to the `main` branch with required reviewers:
 
-1. `azure-infra-eastasia` (used only by `Infra Azure`)
-2. `azure-release-eastasia` (used only by `Release Azure`)
+1. `azure-infra-eastasia` (used by `Infra Azure` for the East Asia target)
+2. `cohort-website-release-environment` (shared by `Release Azure` across all targets)
 
-Also configure the build-time origin repository variable:
+Configure the shared release identity once. The [`ENABLED_REGIONS` list](../deploy/azure/resolve-target.mjs) in source control starts with `eastasia`. Both workflows validate the dispatch input against it before signing in to Azure. Infra passes the selected region to the reusable Bicep template. Each run targets one region; no repository variables are needed for regions or the site URL.
 
-| Scope                    | Kind                | Name                                                          | Value                                                                                                  |
-| ------------------------ | ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Repository               | Variable            | `AZURE_SITE_URL_EASTASIA`                                     | Final HTTPS origin (for example, `https://cohort.example.com` or `https://<webapp>.azurewebsites.net`) |
-| `azure-infra-eastasia`   | Secrets             | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | RG-scoped infra identity credentials                                                                   |
-| `azure-infra-eastasia`   | Variables           | `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`                   | Existing target RG name and globally unique Web App name                                               |
-| `azure-infra-eastasia`   | Variable (optional) | `AZURE_APP_SERVICE_PLAN_NAME`                                 | Overrides default `asp-cohort-web-eastasia`                                                            |
-| `azure-release-eastasia` | Secrets             | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Site-scoped release identity credentials                                                               |
-| `azure-release-eastasia` | Variables           | `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`                   | Same RG and Web App name                                                                               |
-| `azure-release-eastasia` | Variable (optional) | `AZURE_STAGING_SLOT`                                          | Defaults to `staging`                                                                                  |
+Resource names are derived from that region:
+
+- Resource group: `rg-corhort-website-<region>` (keeps the existing `corhort` spelling). It must exist before `Infra Azure` runs; the workflow stays scoped to that resource group.
+- App Service plan: `asp-cohort-web-<region>`.
+- Web App: `cohort-website-<region>`. App Service names must be globally unique.
+- Staging slot: `staging`, scoped to its Web App.
+
+For East Asia, these are `rg-corhort-website-eastasia`, `asp-cohort-web-eastasia`, and `cohort-website-eastasia`. GitHub doesn't need variables for resource names. If a previously provisioned app or plan has a different name, review `what-if` before applying: a naming change does not rename existing resources.
+
+| Scope                                | Kind                | Name                                                          | Value                                               |
+| ------------------------------------ | ------------------- | ------------------------------------------------------------- | --------------------------------------------------- |
+| `azure-infra-eastasia`               | Secrets             | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | RG-scoped infra identity credentials                |
+| `cohort-website-release-environment` | Secrets             | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Shared release identity and its target subscription |
+| `cohort-website-release-environment` | Variable (optional) | `AZURE_STAGING_SLOT`                                          | Defaults to `staging` for all targets               |
 
 ### 2. RBAC Scope Split & Optional OIDC Bootstrap
 
-Keep RBAC/FIC administration outside regular `Infra Azure` runs. Two distinct identities enforce least privilege and prevent any job outside a protected environment from obtaining production credentials:
+Keep RBAC/FIC administration outside regular `Infra Azure` runs. Separate the shared release identity from regional infra identities:
 
 - **Infra identity (`azure-infra-eastasia`)**: `Web Plan Contributor` + `Website Contributor` at the **existing Resource Group** scope. ARM `what-if` requires the same write permissions on target resources as deployment, so both `what-if` and `apply` run inside the protected `azure-infra-eastasia` environment.
-- **Release identity (`azure-release-eastasia`)**: `Website Contributor` scoped **only to the target `Microsoft.Web/sites/<webAppName>` resource** (covers production site + `staging` slot; cannot modify the App Service Plan or other RG resources). Its federated credential trusts only the exact `azure-release-eastasia` environment OIDC `sub` claim.
+- **Shared release identity (`cohort-website-release-environment`)**: grant `Website Contributor` separately on **each target Web App** (covers the production site and its `staging` slot). Its federated credential trusts the shared release environment OIDC `sub` claim regardless of the selected region. Do not grant the release identity a resource-group or subscription-wide role.
 
-An optional one-time bootstrap template (`infra/azure/bootstrap/oidc-identity.bicep`) requires permission to create managed identities and assign roles. Pass the exact `githubOidcSubject` emitted by GitHub. The examples below use the legacy subject format; use the [immutable or customized format](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims) if applicable:
+An optional one-time bootstrap template (`infra/azure/bootstrap/oidc-identity.bicep`) requires permission to create managed identities and assign roles. Pass the exact `githubOidcSubject` emitted by GitHub. The examples below use the [immutable subject format](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims). If you already have a release identity, configure its federated credential and Web App role directly rather than creating another identity.
 
 ```bash
 # 1) Create the RG-scoped infra identity (before first Infra Azure run)
 az deployment group create \
-  --resource-group "<existing-rg>" \
+  --resource-group "rg-corhort-website-eastasia" \
   --template-file infra/azure/bootstrap/oidc-identity.bicep \
   --parameters \
     location="eastasia" \
     identityName="id-cohort-web-infra-eastasia" \
     roleAssignmentMode="infraResourceGroup" \
-    githubOidcSubject="repo:<owner>/<repo>:environment:azure-infra-eastasia"
+    githubOidcSubject="repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:azure-infra-eastasia"
 
 # 2) Run "Infra Azure" (what-if, then apply) to provision the Plan, Web App, and staging slot
 
-# 3) Create the site-scoped release identity (after Web App exists)
+# 3) Create the shared release identity with access to the first Web App (after the app exists)
 az deployment group create \
-  --resource-group "<existing-rg>" \
+  --resource-group "rg-corhort-website-eastasia" \
   --template-file infra/azure/bootstrap/oidc-identity.bicep \
   --parameters \
     location="eastasia" \
-    identityName="id-cohort-web-release-eastasia" \
+    identityName="id-cohort-web-release" \
     roleAssignmentMode="releaseWebApp" \
-    webAppName="<webapp-name>" \
-    githubOidcSubject="repo:<owner>/<repo>:environment:azure-release-eastasia"
+    webAppName="cohort-website-eastasia" \
+    githubOidcSubject="repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:cohort-website-release-environment"
 ```
 
 Store each deployment's `clientId` and `tenantId` outputs (plus your target subscription ID) as secrets in its corresponding GitHub Environment.
@@ -91,16 +96,16 @@ Store each deployment's `clientId` and `tenantId` outputs (plus your target subs
 ### Infrastructure Changes (`Infra Azure`)
 
 1. Open **Actions -> Infra Azure -> Run workflow** on `main`.
-2. Select `target` (for example, `eastasia`) and `action: what-if` to preview ARM changes.
+2. Enter `target` (for example, `eastasia`) and select `action: what-if` to preview ARM changes.
 3. To apply, run again on `main` with `action: apply` and `confirm_apply: apply-eastasia`.
 4. `apply` shares concurrency group `azure-target-<target>` with `Release Azure` so infrastructure updates and releases never collide on the same target.
 
 ### Releasing to Azure (`Release Azure`)
 
 1. Open **Actions -> Release Azure -> Run workflow** on `main`.
-2. Select `target` (`eastasia`). The build reads `AZURE_SITE_URL_EASTASIA`, or `AZURE_SITE_URL` if the regional variable is unset.
-3. Approve the `azure-release-eastasia` environment prompt.
-4. The workflow builds and verifies the ZIP once, then deploys that exact ZIP to `staging` after checking its SHA-256. It queries both hostnames from Azure. Smoke checks wait for the ZIP's release ID to be served, check staging before the swap, and check production again after the swap.
+2. Enter `target` (`eastasia`). Leave `site_url` empty to use the production Web App's actual default HTTPS origin, or enter a custom HTTPS origin if the site uses one. CI stays region-neutral and uses its CI-only placeholder.
+3. Approve the `cohort-website-release-environment` jobs. The first job reads the existing Web App's `defaultHostName` using the release identity. The shared build runs without Azure credentials.
+4. The deploy job checks the exact ZIP's SHA-256, rechecks the Azure hostnames, and refuses to deploy if the production hostname changed after lookup. It then deploys to `staging`, smoke-tests the expected release, swaps, and smoke-tests production.
 
 ## Rollback & Last-Known-Good (LKG) Recovery
 
@@ -164,9 +169,8 @@ If retaining Pages, set its publishing source to **GitHub Actions**. A Pages sou
 
 ## Adding Another Regional Target
 
-To add a new region (for example, `westeurope`):
+To add a new region (for example, `eastus`):
 
-1. Add `infra/azure/targets/westeurope.bicepparam` (explicit `param location = 'westeurope'`) and `infra/azure/targets/westeurope.json`.
-2. Add `westeurope` to the `target` choice list in `.github/workflows/infra-azure.yml` and `.github/workflows/release-azure.yml`.
-3. Create protected `azure-infra-westeurope` and `azure-release-westeurope` environments (`main`-only + required reviewers) with their OIDC identities and `AZURE_RESOURCE_GROUP` / `AZURE_WEBAPP_NAME` variables.
-4. Set repository variable `AZURE_SITE_URL_WESTEUROPE` to the region's final HTTPS origin.
+1. Add `eastus` to `ENABLED_REGIONS` in `deploy/azure/resolve-target.mjs`. No Bicep or workflow edit is needed.
+2. Prepare `rg-corhort-website-eastus` and the protected `azure-infra-eastus` environment with its RG-scoped infra identity. Dispatch `Infra Azure` with `target: eastus` to preview and then apply.
+3. Grant the existing release identity `Website Contributor` on `cohort-website-eastus`, then dispatch `Release Azure` with `target: eastus`. The release environment and OIDC credential stay the same.

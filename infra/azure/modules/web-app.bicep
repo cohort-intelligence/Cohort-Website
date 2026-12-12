@@ -1,40 +1,14 @@
-@description('Azure region where the App Service plan, web app, and staging slot are deployed.')
+@description('Azure region where the web app and staging slot are deployed.')
 param location string
 
-@description('Logical regional target identifier (for example, eastasia).')
-param target string
-
-@description('Name of the Linux App Service plan.')
-param appServicePlanName string
+@description('Resource ID of the Linux App Service plan hosting the web app and staging slot.')
+param appServicePlanId string
 
 @description('Globally unique name of the Azure Web App.')
 param webAppName string
 
 @description('Name of the pre-production deployment slot.')
 param stagingSlotName string = 'staging'
-
-@description('App Service plan SKU name. Standard S1 or higher is required for deployment slots.')
-@allowed([
-  'S1'
-  'S2'
-  'S3'
-  'P0v3'
-  'P1v3'
-  'P2v3'
-  'P3v3'
-])
-param skuName string = 'S1'
-
-@description('App Service plan SKU tier matching skuName.')
-@allowed([
-  'Standard'
-  'PremiumV3'
-])
-param skuTier string = 'Standard'
-
-@description('Number of worker instances for the App Service plan.')
-@minValue(1)
-param skuCapacity int = 1
 
 @description('Linux runtime stack for the static Node server.')
 param linuxFxVersion string = 'NODE|24-lts'
@@ -47,15 +21,6 @@ param alwaysOn bool = true
 
 @description('Resource tags applied to all resources in this module.')
 param tags object = {}
-
-var commonTags = union(
-  {
-    application: 'cohort-website'
-    managedBy: 'bicep'
-    target: target
-  },
-  tags
-)
 
 var commonAppSettings = [
   {
@@ -88,28 +53,13 @@ var commonSiteConfig = {
   appSettings: commonAppSettings
 }
 
-resource appServicePlan 'Microsoft.Web/serverfarms@2024-11-01' = {
-  name: appServicePlanName
-  location: location
-  kind: 'linux'
-  tags: commonTags
-  sku: {
-    name: skuName
-    tier: skuTier
-    capacity: skuCapacity
-  }
-  properties: {
-    reserved: true
-  }
-}
-
 resource webApp 'Microsoft.Web/sites@2024-11-01' = {
   name: webAppName
   location: location
   kind: 'app,linux'
-  tags: commonTags
+  tags: tags
   properties: {
-    serverFarmId: appServicePlan.id
+    serverFarmId: appServicePlanId
     httpsOnly: true
     clientAffinityEnabled: false
     publicNetworkAccess: 'Enabled'
@@ -138,11 +88,11 @@ resource stagingSlot 'Microsoft.Web/sites/slots@2024-11-01' = {
   name: stagingSlotName
   location: location
   kind: 'app,linux'
-  tags: union(commonTags, {
+  tags: union(tags, {
     slot: stagingSlotName
   })
   properties: {
-    serverFarmId: appServicePlan.id
+    serverFarmId: appServicePlanId
     httpsOnly: true
     clientAffinityEnabled: false
     publicNetworkAccess: 'Enabled'
@@ -166,13 +116,5 @@ resource stagingSlotFtpBasicAuth 'Microsoft.Web/sites/slots/basicPublishingCrede
   }
 }
 
-output location string = location
-output target string = target
-output appServicePlanId string = appServicePlan.id
-output appServicePlanName string = appServicePlan.name
-output webAppId string = webApp.id
-output webAppName string = webApp.name
-output stagingSlotId string = stagingSlot.id
-output stagingSlotName string = stagingSlot.name
 output productionDefaultHostName string = webApp.properties.defaultHostName
 output stagingDefaultHostName string = stagingSlot.properties.defaultHostName

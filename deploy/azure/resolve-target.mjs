@@ -1,92 +1,39 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const TARGET_PATTERN = /^[a-z][a-z0-9-]{1,31}$/
-const REQUIRED_STRING_FIELDS = [
-  'target',
-  'location',
-  'bicepparam',
-  'releaseEnvironment',
-  'infraEnvironment',
-  'concurrencyGroup',
-  'siteUrlVar',
-]
+const ENABLED_REGIONS = Object.freeze(['eastasia'])
 
-export function loadTargetConfig(target, { repoRoot = process.cwd() } = {}) {
-  if (typeof target !== 'string' || !TARGET_PATTERN.test(target)) {
+export function loadTargetConfig(target) {
+  if (typeof target !== 'string' || !ENABLED_REGIONS.includes(target)) {
     throw new Error(
-      `Invalid target "${String(target)}". Expected lowercase alphanumeric/hyphen target name (for example, eastasia).`,
+      `Unknown Azure target "${String(target)}". Enabled regions: ${ENABLED_REGIONS.join(', ')}.`,
     )
   }
 
-  const configPath = path.resolve(repoRoot, 'infra/azure/targets', `${target}.json`)
-  if (!fs.existsSync(configPath)) {
-    throw new Error(
-      `Unknown Azure target "${target}": missing ${path.relative(repoRoot, configPath)}.`,
-    )
+  return {
+    target,
+    resource_group: `rg-corhort-website-${target}`,
+    web_app_name: `cohort-website-${target}`,
+    infra_environment: `azure-infra-${target}`,
+    concurrency_group: `azure-target-${target}`,
   }
-
-  const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'))
-
-  for (const field of REQUIRED_STRING_FIELDS) {
-    if (typeof parsed[field] !== 'string' || parsed[field].trim() === '') {
-      throw new Error(`Target config ${configPath} is missing required string field "${field}".`)
-    }
-  }
-
-  if (parsed.target !== target) {
-    throw new Error(
-      `Target config ${configPath} declares target "${parsed.target}", expected "${target}".`,
-    )
-  }
-
-  const bicepparamPath = path.resolve(repoRoot, parsed.bicepparam)
-  if (!fs.existsSync(bicepparamPath)) {
-    throw new Error(
-      `Target config ${configPath} references missing bicepparam file "${parsed.bicepparam}".`,
-    )
-  }
-
-  return parsed
-}
-
-function writeGithubOutputs(entries) {
-  const outputPath = process.env.GITHUB_OUTPUT
-  if (!outputPath) {
-    throw new Error('--github-output requires GITHUB_OUTPUT to be set.')
-  }
-
-  const lines = Object.entries(entries).map(([key, value]) => {
-    const str = String(value)
-    if (str.includes('\n') || str.includes('\r')) {
-      throw new Error(`GitHub output "${key}" must not contain newlines.`)
-    }
-    return `${key}=${str}`
-  })
-  fs.appendFileSync(outputPath, `${lines.join('\n')}\n`, 'utf8')
 }
 
 function runCli(argv) {
   const target = argv.find((arg) => !arg.startsWith('--'))
-  const toGithubOutput = argv.includes('--github-output')
+  const outputs = loadTargetConfig(target)
 
-  const config = loadTargetConfig(target)
-  const outputs = {
-    target: config.target,
-    location: config.location,
-    bicepparam: config.bicepparam,
-    release_environment: config.releaseEnvironment,
-    infra_environment: config.infraEnvironment,
-    concurrency_group: config.concurrencyGroup,
-    site_url_var: config.siteUrlVar,
+  if (argv.includes('--github-output')) {
+    const outputPath = process.env.GITHUB_OUTPUT
+    if (!outputPath) {
+      throw new Error('--github-output requires GITHUB_OUTPUT to be set.')
+    }
+    const lines = Object.entries(outputs).map(([key, value]) => `${key}=${value}`)
+    fs.appendFileSync(outputPath, `${lines.join('\n')}\n`, 'utf8')
+    return
   }
 
-  if (toGithubOutput) {
-    writeGithubOutputs(outputs)
-  } else {
-    process.stdout.write(`${JSON.stringify(outputs, null, 2)}\n`)
-  }
+  process.stdout.write(`${JSON.stringify(outputs, null, 2)}\n`)
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
