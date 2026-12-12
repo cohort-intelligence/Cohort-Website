@@ -132,8 +132,6 @@ describe('Azure regional target config resolution', () => {
       target: 'eastasia',
       resource_group: 'rg-corhort-website-eastasia',
       web_app_name: 'cohort-website-eastasia',
-      infra_environment: 'azure-infra-eastasia',
-      concurrency_group: 'azure-target-eastasia',
     })
   })
 

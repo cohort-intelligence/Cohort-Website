@@ -13,16 +13,6 @@ param federatedCredentialName string = 'github-actions-oidc'
 @minLength(1)
 param githubOidcSubject string
 
-@description('Permission scope to grant: infraResourceGroup grants Web Plan Contributor + Website Contributor on the resource group; releaseWebApp grants Website Contributor on the target web app and its slots only.')
-@allowed([
-  'infraResourceGroup'
-  'releaseWebApp'
-])
-param roleAssignmentMode string
-
-@description('Existing Azure Web App name. Required when roleAssignmentMode is releaseWebApp.')
-param webAppName string = ''
-
 @description('Optional resource tags.')
 param tags object = {}
 
@@ -42,7 +32,7 @@ resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' 
     {
       application: 'cohort-website'
       managedBy: 'bicep-bootstrap'
-      purpose: roleAssignmentMode
+      purpose: 'release'
     },
     tags
   )
@@ -60,7 +50,7 @@ resource githubFic 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedId
   }
 }
 
-resource rgWebPlanRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (roleAssignmentMode == 'infraResourceGroup') {
+resource rgWebPlanRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(resourceGroup().id, identity.id, webPlanContributorRoleId)
   scope: resourceGroup()
   properties: {
@@ -70,23 +60,9 @@ resource rgWebPlanRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if
   }
 }
 
-resource rgWebsiteRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (roleAssignmentMode == 'infraResourceGroup') {
+resource rgWebsiteRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(resourceGroup().id, identity.id, websiteContributorRoleId)
   scope: resourceGroup()
-  properties: {
-    roleDefinitionId: websiteContributorRoleId
-    principalId: identity.properties.principalId
-    principalType: 'ServicePrincipal'
-  }
-}
-
-resource targetWebApp 'Microsoft.Web/sites@2024-11-01' existing = {
-  name: roleAssignmentMode == 'releaseWebApp' ? webAppName : 'unused-when-rg-scoped'
-}
-
-resource siteWebsiteRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (roleAssignmentMode == 'releaseWebApp') {
-  name: guid(resourceGroup().id, webAppName, identity.id, websiteContributorRoleId)
-  scope: targetWebApp
   properties: {
     roleDefinitionId: websiteContributorRoleId
     principalId: identity.properties.principalId

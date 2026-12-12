@@ -3,6 +3,9 @@ targetScope = 'resourceGroup'
 @description('Explicit Azure region validated by the workflows. Never derived from the resource group location.')
 param location string
 
+@description('Name of the pre-production staging slot.')
+param stagingSlotName string = 'staging'
+
 @description('Additional resource tags.')
 param tags object = {}
 
@@ -31,6 +34,7 @@ module site 'modules/web-app.bicep' = {
     location: location
     appServicePlanId: plan.outputs.id
     webAppName: 'cohort-website-${location}'
+    stagingSlotName: stagingSlotName
     tags: commonTags
   }
 }

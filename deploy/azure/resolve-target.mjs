@@ -14,8 +14,6 @@ export function loadTargetConfig(target) {
     target,
     resource_group: `rg-corhort-website-${target}`,
     web_app_name: `cohort-website-${target}`,
-    infra_environment: `azure-infra-${target}`,
-    concurrency_group: `azure-target-${target}`,
   }
 }
 

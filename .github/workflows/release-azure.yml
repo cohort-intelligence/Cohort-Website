@@ -14,15 +14,18 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: azure-target-${{ inputs.target }}
+  cancel-in-progress: false
+
 jobs:
   prepare:
-    name: Validate release target
+    name: Validate release target and Bicep
     runs-on: ubuntu-latest
     permissions:
       contents: read
     outputs:
       target: ${{ steps.target.outputs.target }}
-      concurrency_group: ${{ steps.target.outputs.concurrency_group }}
       resource_group: ${{ steps.target.outputs.resource_group }}
       web_app_name: ${{ steps.target.outputs.web_app_name }}
     steps:
@@ -47,17 +50,27 @@ jobs:
           TARGET: ${{ inputs.target }}
         run: node deploy/azure/resolve-target.mjs "$TARGET" --github-output
 
-  resolve-origin:
-    name: Read the production hostname from Azure
+      - name: Compile and lint Bicep offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          az bicep build --file infra/azure/main.bicep --stdout > /dev/null
+          az bicep lint --file infra/azure/main.bicep
+
+  provision:
+    name: Upsert Azure infra and resolve origin
     needs: prepare
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       id-token: write
     environment: cohort-website-release-environment
     outputs:
-      site_url: ${{ steps.origin.outputs.site_url }}
+      site_url: ${{ steps.bicep.outputs.site_url }}
     steps:
+      - uses: actions/checkout@v7
+
       - name: Authenticate to Azure via OIDC
         uses: Azure/login@v3
         with:
@@ -65,34 +78,39 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Resolve production site URL
-        id: origin
+      - name: Upsert App Service plan, web app, and staging slot
+        id: bicep
         shell: bash
         env:
+          TARGET: ${{ needs.prepare.outputs.target }}
           RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
           WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
+          STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
-          prod_host=$(az webapp show \
+          outputs_json=$(az deployment group create \
             --resource-group "$RESOURCE_GROUP" \
-            --name "$WEB_APP_NAME" \
-            --query defaultHostName \
-            -o tsv)
+            --name "cohort-web-${TARGET}-${GITHUB_RUN_ID}" \
+            --template-file infra/azure/main.bicep \
+            --parameters location="$TARGET" stagingSlotName="$STAGING_SLOT" \
+            --query properties.outputs \
+            -o json)
+          prod_host=$(jq -er '.productionDefaultHostName.value | select(length > 0)' <<< "$outputs_json")
           if [[ ! "$prod_host" =~ ^[[:alnum:]-]+(\.[[:alnum:]-]+)+$ ]]; then
-            echo "::error::Azure did not return a valid production hostname for ${WEB_APP_NAME}."
+            echo "::error::Bicep deployment did not return a valid production hostname for ${WEB_APP_NAME}."
             exit 1
           fi
           printf 'site_url=https://%s\n' "$prod_host" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build and verify release ZIP
-    needs: [prepare, resolve-origin]
+    needs: [prepare, provision]
     if: ${{ github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
     uses: ./.github/workflows/reusable-build.yml
     with:
-      site_url: ${{ inputs.site_url || needs.resolve-origin.outputs.site_url }}
+      site_url: ${{ inputs.site_url || needs.provision.outputs.site_url }}
       allow_placeholder_site_url: false
       upload_artifact: true
       artifact_name: azure-web-${{ needs.prepare.outputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -100,7 +118,7 @@ jobs:
 
   deploy:
     name: Deploy to staging, smoke, swap to production
-    needs: [prepare, resolve-origin, build]
+    needs: [prepare, provision, build]
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
@@ -109,9 +127,6 @@ jobs:
     environment:
       name: cohort-website-release-environment
       url: ${{ needs.build.outputs.site_url }}
-    concurrency:
-      group: ${{ needs.prepare.outputs.concurrency_group }}
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -158,7 +173,7 @@ jobs:
           RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
           WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
-          DEFAULT_SITE_URL: ${{ needs.resolve-origin.outputs.site_url }}
+          DEFAULT_SITE_URL: ${{ needs.provision.outputs.site_url }}
         run: |
           set -euo pipefail
           staging_host=$(az webapp show \
