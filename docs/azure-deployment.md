@@ -38,16 +38,16 @@ Create **two separate protected GitHub Environments**, both restricted to the `m
 1. `azure-infra-eastasia` (used by `Infra Azure` for the East Asia target)
 2. `cohort-website-release-environment` (shared by `Release Azure` across all targets)
 
-Configure the shared release identity once. Resource group and Web App variables in the shared environment are target-specific: uppercase the target name and replace hyphens with underscores to get the suffix.
+Configure the shared release identity once. For the resource group variable in the shared environment, uppercase the target name and replace hyphens with underscores to get the suffix. Infra and Release both derive the Web App name as `cohort-website-<region>` from the Azure location in the target metadata. The East Asia app is `cohort-website-eastasia`; an East US app would be `cohort-website-eastus`. App Service names must be globally available.
 
 | Scope                                | Kind                | Name                                                          | Value                                                                                                  |
 | ------------------------------------ | ------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | Repository                           | Variable            | `AZURE_SITE_URL_EASTASIA`                                     | Final HTTPS origin (for example, `https://cohort.example.com` or `https://<webapp>.azurewebsites.net`) |
 | `azure-infra-eastasia`               | Secrets             | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | RG-scoped infra identity credentials                                                                   |
-| `azure-infra-eastasia`               | Variables           | `AZURE_RESOURCE_GROUP`, `AZURE_WEBAPP_NAME`                   | Existing target RG name and globally unique Web App name                                               |
+| `azure-infra-eastasia`               | Variable            | `AZURE_RESOURCE_GROUP`                                        | Existing target RG name                                                                                |
 | `azure-infra-eastasia`               | Variable (optional) | `AZURE_APP_SERVICE_PLAN_NAME`                                 | Overrides default `asp-cohort-web-eastasia`                                                            |
 | `cohort-website-release-environment` | Secrets             | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Shared release identity and its target subscription                                                    |
-| `cohort-website-release-environment` | Variables           | `AZURE_RESOURCE_GROUP_EASTASIA`, `AZURE_WEBAPP_NAME_EASTASIA` | Same RG and Web App name as the East Asia infra environment                                            |
+| `cohort-website-release-environment` | Variable            | `AZURE_RESOURCE_GROUP_EASTASIA`                               | Same RG as the East Asia infra environment                                                             |
 | `cohort-website-release-environment` | Variable (optional) | `AZURE_STAGING_SLOT`                                          | Defaults to `staging` for all targets                                                                  |
 
 ### 2. RBAC Scope Split & Optional OIDC Bootstrap
@@ -80,7 +80,7 @@ az deployment group create \
     location="eastasia" \
     identityName="id-cohort-web-release" \
     roleAssignmentMode="releaseWebApp" \
-    webAppName="<webapp-name>" \
+    webAppName="cohort-website-eastasia" \
     githubOidcSubject="repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:cohort-website-release-environment"
 ```
 
@@ -99,7 +99,7 @@ Store each deployment's `clientId` and `tenantId` outputs (plus your target subs
 
 1. Open **Actions -> Release Azure -> Run workflow** on `main`.
 2. Select `target` (`eastasia`). The build reads `AZURE_SITE_URL_EASTASIA`, or `AZURE_SITE_URL` if the regional variable is unset.
-3. Approve the `cohort-website-release-environment` prompt. The selected target supplies the suffix for the resource group and Web App variables.
+3. Approve the `cohort-website-release-environment` prompt. The selected target determines the resource group variable and the Web App name.
 4. The workflow builds and verifies the ZIP once, then deploys that exact ZIP to `staging` after checking its SHA-256. It queries both hostnames from Azure. Smoke checks wait for the ZIP's release ID to be served, check staging before the swap, and check production again after the swap.
 
 ## Rollback & Last-Known-Good (LKG) Recovery
@@ -166,8 +166,8 @@ If retaining Pages, set its publishing source to **GitHub Actions**. A Pages sou
 
 To add a new region (for example, `westeurope`):
 
-1. Add `infra/azure/targets/westeurope.bicepparam` (explicit `param location = 'westeurope'`) and `infra/azure/targets/westeurope.json`.
+1. Add `infra/azure/targets/westeurope.json` with Azure location `westeurope`, and add `infra/azure/targets/westeurope.bicepparam` that reads that metadata. The Web App name will be `cohort-website-westeurope`.
 2. Add `westeurope` to the `target` choice list in `.github/workflows/infra-azure.yml` and `.github/workflows/release-azure.yml`.
-3. Create the protected `azure-infra-westeurope` environment (`main`-only + required reviewers), configure its infra identity and `AZURE_RESOURCE_GROUP` / `AZURE_WEBAPP_NAME`, then provision the Web App.
-4. In `cohort-website-release-environment`, add `AZURE_RESOURCE_GROUP_WESTEUROPE` and `AZURE_WEBAPP_NAME_WESTEUROPE`. Grant the existing release identity `Website Contributor` on the new Web App. The release environment, identity, and federated credential stay the same.
+3. Create the protected `azure-infra-westeurope` environment (`main`-only + required reviewers), configure its infra identity and `AZURE_RESOURCE_GROUP`, then provision the Web App.
+4. In `cohort-website-release-environment`, add `AZURE_RESOURCE_GROUP_WESTEUROPE`. Grant the existing release identity `Website Contributor` on the new Web App. The release environment, identity, and federated credential stay the same.
 5. Set repository variable `AZURE_SITE_URL_WESTEUROPE` to the region's final HTTPS origin.

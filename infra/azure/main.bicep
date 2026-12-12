@@ -9,9 +9,6 @@ param target string
 @description('Name of the Linux App Service plan.')
 param appServicePlanName string
 
-@description('Globally unique name of the Linux Web App.')
-param webAppName string
-
 @description('Name of the pre-production staging slot.')
 param stagingSlotName string = 'staging'
 
@@ -53,7 +50,7 @@ module site 'modules/web-app.bicep' = {
     location: location
     target: target
     appServicePlanName: appServicePlanName
-    webAppName: webAppName
+    webAppName: 'cohort-website-${location}'
     stagingSlotName: stagingSlotName
     skuName: skuName
     skuTier: skuTier

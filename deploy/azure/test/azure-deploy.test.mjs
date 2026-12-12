@@ -126,7 +126,7 @@ describe('Azure regional target config resolution', () => {
     assert.equal(cfg.concurrencyGroup, 'azure-target-eastasia')
   })
 
-  it('writes release variable keys for an additional target to GitHub outputs', (t) => {
+  it('uses the Azure location for the Web App name and the target alias for the RG variable', (t) => {
     const root = fs.mkdtempSync(path.join(tmpdir(), 'cohort-azure-target-'))
     t.after(() => fs.rmSync(root, { recursive: true, force: true }))
     const targetsDir = path.join(root, 'infra/azure/targets')
@@ -154,7 +154,7 @@ describe('Azure regional target config resolution', () => {
 
     const outputs = fs.readFileSync(githubOutput, 'utf8').trimEnd().split('\n')
     assert.ok(outputs.includes('resource_group_var=AZURE_RESOURCE_GROUP_EUROPE_WEST'))
-    assert.ok(outputs.includes('web_app_name_var=AZURE_WEBAPP_NAME_EUROPE_WEST'))
+    assert.ok(outputs.includes('web_app_name=cohort-website-westeurope'))
   })
 
   it('rejects unknown or traversal target names', () => {

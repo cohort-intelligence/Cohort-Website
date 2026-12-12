@@ -25,7 +25,7 @@ jobs:
       concurrency_group: ${{ steps.target.outputs.concurrency_group }}
       site_url_var: ${{ steps.target.outputs.site_url_var }}
       resource_group_var: ${{ steps.target.outputs.resource_group_var }}
-      web_app_name_var: ${{ steps.target.outputs.web_app_name_var }}
+      web_app_name: ${{ steps.target.outputs.web_app_name }}
     steps:
       - name: Enforce main branch for Azure releases
         shell: bash
@@ -89,9 +89,7 @@ jobs:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
           AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
-          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
           RESOURCE_GROUP_VAR: ${{ needs.prepare.outputs.resource_group_var }}
-          WEB_APP_NAME_VAR: ${{ needs.prepare.outputs.web_app_name_var }}
           TARGET: ${{ needs.prepare.outputs.target }}
         run: |
           set -euo pipefail
@@ -100,7 +98,6 @@ jobs:
           [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
           [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
           [[ -z "$AZURE_RESOURCE_GROUP" ]] && missing+=("var:$RESOURCE_GROUP_VAR")
-          [[ -z "$AZURE_WEBAPP_NAME" ]] && missing+=("var:$WEB_APP_NAME_VAR")
           if (( ${#missing[@]} > 0 )); then
             echo "::error::Release target ${TARGET} is missing required Azure environment configuration: ${missing[*]}"
             exit 1
@@ -144,23 +141,23 @@ jobs:
         shell: bash
         env:
           AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
-          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           staging_host=$(az webapp show \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --query defaultHostName \
             -o tsv)
           prod_host=$(az webapp show \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --name "$WEB_APP_NAME" \
             --query defaultHostName \
             -o tsv)
           if [[ -z "$staging_host" || -z "$prod_host" ]]; then
-            echo "::error::Failed to resolve staging or production defaultHostName for ${AZURE_WEBAPP_NAME}."
+            echo "::error::Failed to resolve staging or production defaultHostName for ${WEB_APP_NAME}."
             exit 1
           fi
           echo "staging_host=$staging_host" >> "$GITHUB_OUTPUT"
@@ -171,13 +168,13 @@ jobs:
         shell: bash
         env:
           AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
-          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           az webapp deploy \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --src-path dist/azure/cohort-website.zip \
             --type zip \
@@ -204,13 +201,13 @@ jobs:
         shell: bash
         env:
           AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
-          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           az webapp deployment slot swap \
             --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "$AZURE_WEBAPP_NAME" \
+            --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --target-slot production
 

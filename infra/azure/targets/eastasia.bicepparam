@@ -1,13 +1,12 @@
 using '../main.bicep'
 
-param target = 'eastasia'
-param location = 'eastasia'
+var targetConfig = loadJsonContent('eastasia.json')
+
+param target = targetConfig.target
+param location = targetConfig.location
 param appServicePlanName = empty(readEnvironmentVariable('AZURE_APP_SERVICE_PLAN_NAME', ''))
-  ? 'asp-cohort-web-eastasia'
+  ? 'asp-cohort-web-${targetConfig.location}'
   : readEnvironmentVariable('AZURE_APP_SERVICE_PLAN_NAME', '')
-param webAppName = empty(readEnvironmentVariable('AZURE_WEBAPP_NAME', ''))
-  ? 'app-cohort-web-eastasia'
-  : readEnvironmentVariable('AZURE_WEBAPP_NAME', '')
 param stagingSlotName = 'staging'
 param skuName = 'S1'
 param skuTier = 'Standard'
@@ -16,5 +15,5 @@ param linuxFxVersion = 'NODE|24-lts'
 param appCommandLine = 'node server.mjs'
 param tags = {
   environment: 'production'
-  regionTarget: 'eastasia'
+  regionTarget: targetConfig.target
 }

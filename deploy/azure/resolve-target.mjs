@@ -80,7 +80,7 @@ function runCli(argv) {
     concurrency_group: config.concurrencyGroup,
     site_url_var: config.siteUrlVar,
     resource_group_var: `AZURE_RESOURCE_GROUP_${varSuffix}`,
-    web_app_name_var: `AZURE_WEBAPP_NAME_${varSuffix}`,
+    web_app_name: `cohort-website-${config.location}`,
   }
 
   if (toGithubOutput) {
