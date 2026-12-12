@@ -2,48 +2,23 @@ import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const REGION_PATTERN = /^[a-z][a-z0-9]{1,31}$/
+const ENABLED_REGIONS = Object.freeze(['eastasia'])
 
 function isRegionCode(value) {
   return typeof value === 'string' && REGION_PATTERN.test(value)
 }
 
-function loadRegions(value) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new Error('Set the repository Actions variable AZURE_REGIONS (e.g. ["eastasia"]).')
-  }
-
-  let regions
-  try {
-    regions = JSON.parse(value)
-  } catch (error) {
-    throw new Error('AZURE_REGIONS must be a valid JSON array (e.g. ["eastasia"]).', {
-      cause: error,
-    })
-  }
-
-  if (
-    !Array.isArray(regions) ||
-    regions.length === 0 ||
-    !regions.every(isRegionCode) ||
-    new Set(regions).size !== regions.length
-  ) {
-    throw new Error(
-      'AZURE_REGIONS must contain a non-empty array of unique lowercase Azure region codes.',
-    )
-  }
-  return regions
-}
-
-export function loadTargetConfig(target, regionList = process.env.AZURE_REGIONS) {
+export function loadTargetConfig(target) {
   if (!isRegionCode(target)) {
     throw new Error(
       `Invalid target "${String(target)}". Enter an Azure region code such as eastasia.`,
     )
   }
 
-  const regions = loadRegions(regionList)
-  if (!regions.includes(target)) {
-    throw new Error(`Unknown Azure target "${target}". Enabled regions: ${regions.join(', ')}.`)
+  if (!ENABLED_REGIONS.includes(target)) {
+    throw new Error(
+      `Unknown Azure target "${target}". Enabled regions: ${ENABLED_REGIONS.join(', ')}.`,
+    )
   }
 
   return {
@@ -52,7 +27,6 @@ export function loadTargetConfig(target, regionList = process.env.AZURE_REGIONS)
     webAppName: `cohort-website-${target}`,
     infraEnvironment: `azure-infra-${target}`,
     concurrencyGroup: `azure-target-${target}`,
-    siteUrlVar: `AZURE_SITE_URL_${target.toUpperCase()}`,
   }
 }
 
@@ -83,7 +57,6 @@ function runCli(argv) {
     web_app_name: config.webAppName,
     infra_environment: config.infraEnvironment,
     concurrency_group: config.concurrencyGroup,
-    site_url_var: config.siteUrlVar,
   }
 
   if (toGithubOutput) {

@@ -4,8 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Azure region enabled in the AZURE_REGIONS repository variable
+        description: Azure region enabled in deploy/azure/resolve-target.mjs
         required: true
+        type: string
+      site_url:
+        description: Optional custom HTTPS origin. Defaults to the production App Service hostname.
+        required: false
         type: string
 
 permissions: {}
@@ -19,7 +23,6 @@ jobs:
     outputs:
       target: ${{ steps.target.outputs.target }}
       concurrency_group: ${{ steps.target.outputs.concurrency_group }}
-      site_url_var: ${{ steps.target.outputs.site_url_var }}
       resource_group: ${{ steps.target.outputs.resource_group }}
       web_app_name: ${{ steps.target.outputs.web_app_name }}
     steps:
@@ -42,43 +45,19 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ inputs.target }}
-          AZURE_REGIONS: ${{ vars.AZURE_REGIONS }}
         run: node deploy/azure/resolve-target.mjs "$TARGET" --github-output
 
-  build:
-    name: Build and verify release ZIP
+  resolve-origin:
+    name: Read the production hostname from Azure
     needs: prepare
-    if: ${{ github.ref == 'refs/heads/main' }}
-    permissions:
-      contents: read
-    uses: ./.github/workflows/reusable-build.yml
-    with:
-      site_url: ${{ vars[needs.prepare.outputs.site_url_var] || vars.AZURE_SITE_URL || '' }}
-      allow_placeholder_site_url: false
-      upload_artifact: true
-      artifact_name: azure-web-${{ needs.prepare.outputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-      artifact_retention_days: 90
-
-  deploy:
-    name: Deploy to staging, smoke, swap to production
-    needs: [prepare, build]
     if: ${{ github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       id-token: write
-    environment:
-      name: cohort-website-release-environment
-      url: ${{ needs.build.outputs.site_url }}
-    concurrency:
-      group: ${{ needs.prepare.outputs.concurrency_group }}
-      cancel-in-progress: false
+    environment: cohort-website-release-environment
+    outputs:
+      site_url: ${{ steps.origin.outputs.site_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-
       - name: Validate required Azure environment configuration
         shell: bash
         env:
@@ -96,6 +75,66 @@ jobs:
             echo "::error::Release target ${TARGET} is missing required Azure environment configuration: ${missing[*]}"
             exit 1
           fi
+
+      - name: Authenticate to Azure via OIDC
+        uses: Azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Resolve production site URL
+        id: origin
+        shell: bash
+        env:
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
+        run: |
+          set -euo pipefail
+          prod_host=$(az webapp show \
+            --resource-group "$RESOURCE_GROUP" \
+            --name "$WEB_APP_NAME" \
+            --query defaultHostName \
+            -o tsv)
+          if [[ ! "$prod_host" =~ ^[[:alnum:]-]+(\.[[:alnum:]-]+)+$ ]]; then
+            echo "::error::Azure did not return a valid production hostname for ${WEB_APP_NAME}."
+            exit 1
+          fi
+          printf 'site_url=https://%s\n' "$prod_host" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build and verify release ZIP
+    needs: [prepare, resolve-origin]
+    if: ${{ github.ref == 'refs/heads/main' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-build.yml
+    with:
+      site_url: ${{ inputs.site_url || needs.resolve-origin.outputs.site_url }}
+      allow_placeholder_site_url: false
+      upload_artifact: true
+      artifact_name: azure-web-${{ needs.prepare.outputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact_retention_days: 90
+
+  deploy:
+    name: Deploy to staging, smoke, swap to production
+    needs: [prepare, resolve-origin, build]
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    environment:
+      name: cohort-website-release-environment
+      url: ${{ needs.build.outputs.site_url }}
+    concurrency:
+      group: ${{ needs.prepare.outputs.concurrency_group }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
 
       - name: Download exact verified ZIP from this run
         uses: actions/download-artifact@v8
@@ -137,6 +176,7 @@ jobs:
           RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
           WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
+          DEFAULT_SITE_URL: ${{ needs.resolve-origin.outputs.site_url }}
         run: |
           set -euo pipefail
           staging_host=$(az webapp show \
@@ -152,6 +192,10 @@ jobs:
             -o tsv)
           if [[ -z "$staging_host" || -z "$prod_host" ]]; then
             echo "::error::Failed to resolve staging or production defaultHostName for ${WEB_APP_NAME}."
+            exit 1
+          fi
+          if [[ "https://${prod_host}" != "$DEFAULT_SITE_URL" ]]; then
+            echo "::error::The production hostname changed after resolving the build origin. Re-run Release Azure."
             exit 1
           fi
           echo "staging_host=$staging_host" >> "$GITHUB_OUTPUT"

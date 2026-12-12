@@ -118,42 +118,28 @@ describe('Azure SITE_URL origin validation', () => {
 })
 
 describe('Azure regional target config resolution', () => {
-  it('enables a new target by changing the shared Actions variable alone', (t) => {
-    assert.throws(
-      () => loadTargetConfig('eastus', '["eastasia"]'),
-      /Unknown Azure target "eastus". Enabled regions: eastasia/,
-    )
-
+  it('derives workflow outputs from the code-owned region list without configuration variables', (t) => {
     const root = fs.mkdtempSync(path.join(tmpdir(), 'cohort-azure-target-'))
     t.after(() => fs.rmSync(root, { recursive: true, force: true }))
     const githubOutput = path.join(root, 'github-output')
     const resolver = fileURLToPath(new URL('../resolve-target.mjs', import.meta.url))
-    execFileSync(process.execPath, [resolver, 'eastus', '--github-output'], {
-      env: {
-        ...process.env,
-        AZURE_REGIONS: '["eastasia", "eastus"]',
-        GITHUB_OUTPUT: githubOutput,
-      },
+    execFileSync(process.execPath, [resolver, 'eastasia', '--github-output'], {
+      env: { GITHUB_OUTPUT: githubOutput },
     })
 
     const outputs = fs.readFileSync(githubOutput, 'utf8').trimEnd().split('\n')
     assert.deepEqual(Object.fromEntries(outputs.map((line) => line.split('='))), {
-      target: 'eastus',
-      resource_group: 'rg-corhort-website-eastus',
-      web_app_name: 'cohort-website-eastus',
-      infra_environment: 'azure-infra-eastus',
-      concurrency_group: 'azure-target-eastus',
-      site_url_var: 'AZURE_SITE_URL_EASTUS',
+      target: 'eastasia',
+      resource_group: 'rg-corhort-website-eastasia',
+      web_app_name: 'cohort-website-eastasia',
+      infra_environment: 'azure-infra-eastasia',
+      concurrency_group: 'azure-target-eastasia',
     })
   })
 
-  it('rejects path-like targets and missing or invalid region settings', () => {
+  it('rejects path-like targets and regions not enabled in code', () => {
     assert.throws(() => loadTargetConfig('../main'), /Invalid target/)
-    assert.throws(() => loadTargetConfig('eastasia', ''), /Set the repository.*AZURE_REGIONS/)
-    assert.throws(() => loadTargetConfig('eastasia', "['eastasia']"), /must be a valid JSON array/)
-    for (const regions of ['"eastasia"', '[]', '["eastasia", "eastasia"]', '["East Asia"]']) {
-      assert.throws(() => loadTargetConfig('eastasia', regions), /non-empty array of unique/)
-    }
+    assert.throws(() => loadTargetConfig('notanazureregion'), /Unknown Azure target/)
   })
 })
 
