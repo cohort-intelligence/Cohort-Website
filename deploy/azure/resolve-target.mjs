@@ -7,7 +7,6 @@ const REQUIRED_STRING_FIELDS = [
   'target',
   'location',
   'bicepparam',
-  'releaseEnvironment',
   'infraEnvironment',
   'concurrencyGroup',
   'siteUrlVar',
@@ -72,14 +71,16 @@ function runCli(argv) {
   const toGithubOutput = argv.includes('--github-output')
 
   const config = loadTargetConfig(target)
+  const varSuffix = config.target.toUpperCase().replaceAll('-', '_')
   const outputs = {
     target: config.target,
     location: config.location,
     bicepparam: config.bicepparam,
-    release_environment: config.releaseEnvironment,
     infra_environment: config.infraEnvironment,
     concurrency_group: config.concurrencyGroup,
     site_url_var: config.siteUrlVar,
+    resource_group_var: `AZURE_RESOURCE_GROUP_${varSuffix}`,
+    web_app_name_var: `AZURE_WEBAPP_NAME_${varSuffix}`,
   }
 
   if (toGithubOutput) {

@@ -9,7 +9,7 @@ param identityName string
 @description('Federated identity credential name (unique within the managed identity).')
 param federatedCredentialName string = 'github-actions-oidc'
 
-@description('Exact GitHub Actions OIDC sub claim to trust (for example, repo:<owner>/<repo>:environment:azure-release-eastasia).')
+@description('Exact GitHub Actions OIDC sub claim to trust (for example, repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:cohort-website-release-environment).')
 @minLength(1)
 param githubOidcSubject string
 

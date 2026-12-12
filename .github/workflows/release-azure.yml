@@ -22,9 +22,10 @@ jobs:
     outputs:
       target: ${{ steps.target.outputs.target }}
       location: ${{ steps.target.outputs.location }}
-      release_environment: ${{ steps.target.outputs.release_environment }}
       concurrency_group: ${{ steps.target.outputs.concurrency_group }}
       site_url_var: ${{ steps.target.outputs.site_url_var }}
+      resource_group_var: ${{ steps.target.outputs.resource_group_var }}
+      web_app_name_var: ${{ steps.target.outputs.web_app_name_var }}
     steps:
       - name: Enforce main branch for Azure releases
         shell: bash
@@ -70,7 +71,7 @@ jobs:
       contents: read
       id-token: write
     environment:
-      name: ${{ needs.prepare.outputs.release_environment }}
+      name: cohort-website-release-environment
       url: ${{ needs.build.outputs.site_url }}
     concurrency:
       group: ${{ needs.prepare.outputs.concurrency_group }}
@@ -87,19 +88,21 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
-          ENV_NAME: ${{ needs.prepare.outputs.release_environment }}
+          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
+          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
+          RESOURCE_GROUP_VAR: ${{ needs.prepare.outputs.resource_group_var }}
+          WEB_APP_NAME_VAR: ${{ needs.prepare.outputs.web_app_name_var }}
+          TARGET: ${{ needs.prepare.outputs.target }}
         run: |
           set -euo pipefail
           missing=()
           [[ -z "$AZURE_CLIENT_ID" ]] && missing+=("secret:AZURE_CLIENT_ID")
           [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
           [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
-          [[ -z "$AZURE_RESOURCE_GROUP" ]] && missing+=("var:AZURE_RESOURCE_GROUP")
-          [[ -z "$AZURE_WEBAPP_NAME" ]] && missing+=("var:AZURE_WEBAPP_NAME")
+          [[ -z "$AZURE_RESOURCE_GROUP" ]] && missing+=("var:$RESOURCE_GROUP_VAR")
+          [[ -z "$AZURE_WEBAPP_NAME" ]] && missing+=("var:$WEB_APP_NAME_VAR")
           if (( ${#missing[@]} > 0 )); then
-            echo "::error::Environment ${ENV_NAME} is missing required configuration: ${missing[*]}"
+            echo "::error::Release target ${TARGET} is missing required Azure environment configuration: ${missing[*]}"
             exit 1
           fi
 
@@ -140,8 +143,8 @@ jobs:
         id: hosts
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
+          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
@@ -167,8 +170,8 @@ jobs:
       - name: Deploy verified ZIP to staging slot (no remote build)
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
+          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
@@ -200,8 +203,8 @@ jobs:
       - name: Swap verified staging slot into production
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_WEBAPP_NAME: ${{ vars.AZURE_WEBAPP_NAME }}
+          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
+          AZURE_WEBAPP_NAME: ${{ vars[needs.prepare.outputs.web_app_name_var] }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail

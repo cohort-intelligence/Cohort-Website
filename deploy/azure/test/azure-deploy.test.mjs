@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { buildAzurePackage } from '../build-package.mjs'
 import { CI_PLACEHOLDER_SITE_URL, validateSiteOrigin } from '../origin.mjs'
 import { loadTargetConfig } from '../resolve-target.mjs'
@@ -119,9 +122,39 @@ describe('Azure regional target config resolution', () => {
     const cfg = loadTargetConfig('eastasia')
     assert.equal(cfg.target, 'eastasia')
     assert.equal(cfg.location, 'eastasia')
-    assert.equal(cfg.releaseEnvironment, 'azure-release-eastasia')
     assert.equal(cfg.infraEnvironment, 'azure-infra-eastasia')
     assert.equal(cfg.concurrencyGroup, 'azure-target-eastasia')
+  })
+
+  it('writes release variable keys for an additional target to GitHub outputs', (t) => {
+    const root = fs.mkdtempSync(path.join(tmpdir(), 'cohort-azure-target-'))
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }))
+    const targetsDir = path.join(root, 'infra/azure/targets')
+    fs.mkdirSync(targetsDir, { recursive: true })
+    const bicepparam = 'infra/azure/targets/europe-west.bicepparam'
+    fs.writeFileSync(path.join(root, bicepparam), '')
+    fs.writeFileSync(
+      path.join(targetsDir, 'europe-west.json'),
+      JSON.stringify({
+        target: 'europe-west',
+        location: 'westeurope',
+        bicepparam,
+        infraEnvironment: 'azure-infra-europe-west',
+        concurrencyGroup: 'azure-target-europe-west',
+        siteUrlVar: 'AZURE_SITE_URL_EUROPE_WEST',
+      }),
+    )
+
+    const githubOutput = path.join(root, 'github-output')
+    const resolver = fileURLToPath(new URL('../resolve-target.mjs', import.meta.url))
+    execFileSync(process.execPath, [resolver, 'europe-west', '--github-output'], {
+      cwd: root,
+      env: { ...process.env, GITHUB_OUTPUT: githubOutput },
+    })
+
+    const outputs = fs.readFileSync(githubOutput, 'utf8').trimEnd().split('\n')
+    assert.ok(outputs.includes('resource_group_var=AZURE_RESOURCE_GROUP_EUROPE_WEST'))
+    assert.ok(outputs.includes('web_app_name_var=AZURE_WEBAPP_NAME_EUROPE_WEST'))
   })
 
   it('rejects unknown or traversal target names', () => {
