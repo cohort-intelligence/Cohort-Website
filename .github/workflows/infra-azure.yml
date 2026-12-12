@@ -4,12 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Regional Azure target (maps to infra/azure/targets/<target>.json)
+        description: Azure region enabled in the AZURE_REGIONS repository variable
         required: true
-        type: choice
-        default: eastasia
-        options:
-          - eastasia
+        type: string
       action:
         description: Operation to run against the existing target resource group
         required: true
@@ -34,8 +31,7 @@ jobs:
       contents: read
     outputs:
       target: ${{ steps.target.outputs.target }}
-      location: ${{ steps.target.outputs.location }}
-      bicepparam: ${{ steps.target.outputs.bicepparam }}
+      resource_group: ${{ steps.target.outputs.resource_group }}
       infra_environment: ${{ steps.target.outputs.infra_environment }}
       concurrency_group: ${{ steps.target.outputs.concurrency_group }}
       action: ${{ steps.guard.outputs.action }}
@@ -69,19 +65,17 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ inputs.target }}
+          AZURE_REGIONS: ${{ vars.AZURE_REGIONS }}
         run: |
           set -euo pipefail
           node deploy/azure/resolve-target.mjs "$TARGET" --github-output
 
       - name: Compile and lint Bicep offline
         shell: bash
-        env:
-          BICEPPARAM: ${{ steps.target.outputs.bicepparam }}
         run: |
           set -euo pipefail
           az bicep build --file infra/azure/main.bicep --stdout > /dev/null
           az bicep lint --file infra/azure/main.bicep
-          az bicep build-params --file "$BICEPPARAM" --stdout > /dev/null
 
   what-if:
     name: Run Azure ARM what-if
@@ -105,7 +99,6 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
           ENV_NAME: ${{ needs.prepare.outputs.infra_environment }}
         run: |
           set -euo pipefail
@@ -113,7 +106,6 @@ jobs:
           [[ -z "$AZURE_CLIENT_ID" ]] && missing+=("secret:AZURE_CLIENT_ID")
           [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
           [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
-          [[ -z "$AZURE_RESOURCE_GROUP" ]] && missing+=("var:AZURE_RESOURCE_GROUP")
           if (( ${#missing[@]} > 0 )); then
             echo "::error::Environment ${ENV_NAME} is missing required configuration: ${missing[*]}"
             exit 1
@@ -129,15 +121,14 @@ jobs:
       - name: Preview resource group deployment with what-if
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_APP_SERVICE_PLAN_NAME: ${{ vars.AZURE_APP_SERVICE_PLAN_NAME }}
-          BICEPPARAM: ${{ needs.prepare.outputs.bicepparam }}
+          TARGET: ${{ needs.prepare.outputs.target }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
         run: |
           set -euo pipefail
-          [[ -z "${AZURE_APP_SERVICE_PLAN_NAME:-}" ]] && unset AZURE_APP_SERVICE_PLAN_NAME
           az deployment group what-if \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --parameters "$BICEPPARAM"
+            --resource-group "$RESOURCE_GROUP" \
+            --template-file infra/azure/main.bicep \
+            --parameters location="$TARGET"
 
   apply:
     name: Apply Azure infrastructure to existing resource group
@@ -167,16 +158,14 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
-          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          AZURE_APP_SERVICE_PLAN_NAME: ${{ vars.AZURE_APP_SERVICE_PLAN_NAME }}
-          BICEPPARAM: ${{ needs.prepare.outputs.bicepparam }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
         run: |
           set -euo pipefail
-          [[ -z "${AZURE_APP_SERVICE_PLAN_NAME:-}" ]] && unset AZURE_APP_SERVICE_PLAN_NAME
           outputs_json=$(az deployment group create \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --resource-group "$RESOURCE_GROUP" \
             --name "cohort-web-${TARGET}-${GITHUB_RUN_ID}" \
-            --parameters "$BICEPPARAM" \
+            --template-file infra/azure/main.bicep \
+            --parameters location="$TARGET" \
             --query properties.outputs \
             -o json)
           prod_host=$(jq -er '.productionDefaultHostName.value | select(length > 0)' <<< "$outputs_json")
@@ -188,12 +177,13 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
-          LOCATION: ${{ needs.prepare.outputs.location }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
           PROD_HOST: ${{ steps.deploy.outputs.prod_host }}
           STAGING_HOST: ${{ steps.deploy.outputs.staging_host }}
         run: |
           cat <<EOF >> "$GITHUB_STEP_SUMMARY"
-          ### Azure Infra Apply Summary (${TARGET} / ${LOCATION})
+          ### Azure Infra Apply Summary (${TARGET})
+          - **Resource group:** ${RESOURCE_GROUP}
           - **Production default host:** https://${PROD_HOST}
           - **Staging default host:** https://${STAGING_HOST}
           EOF

@@ -17,6 +17,6 @@ jobs:
     name: Build and verify package
     uses: ./.github/workflows/reusable-build.yml
     with:
-      site_url: ${{ vars.AZURE_SITE_URL_EASTASIA || vars.AZURE_SITE_URL || '' }}
+      site_url: ${{ vars.AZURE_SITE_URL }}
       allow_placeholder_site_url: true
       upload_artifact: false

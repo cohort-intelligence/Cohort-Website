@@ -118,48 +118,42 @@ describe('Azure SITE_URL origin validation', () => {
 })
 
 describe('Azure regional target config resolution', () => {
-  it('loads the eastasia regional target metadata cleanly', () => {
-    const cfg = loadTargetConfig('eastasia')
-    assert.equal(cfg.target, 'eastasia')
-    assert.equal(cfg.location, 'eastasia')
-    assert.equal(cfg.infraEnvironment, 'azure-infra-eastasia')
-    assert.equal(cfg.concurrencyGroup, 'azure-target-eastasia')
-  })
-
-  it('uses the Azure location for the Web App name and the target alias for the RG variable', (t) => {
-    const root = fs.mkdtempSync(path.join(tmpdir(), 'cohort-azure-target-'))
-    t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-    const targetsDir = path.join(root, 'infra/azure/targets')
-    fs.mkdirSync(targetsDir, { recursive: true })
-    const bicepparam = 'infra/azure/targets/europe-west.bicepparam'
-    fs.writeFileSync(path.join(root, bicepparam), '')
-    fs.writeFileSync(
-      path.join(targetsDir, 'europe-west.json'),
-      JSON.stringify({
-        target: 'europe-west',
-        location: 'westeurope',
-        bicepparam,
-        infraEnvironment: 'azure-infra-europe-west',
-        concurrencyGroup: 'azure-target-europe-west',
-        siteUrlVar: 'AZURE_SITE_URL_EUROPE_WEST',
-      }),
+  it('enables a new target by changing the shared Actions variable alone', (t) => {
+    assert.throws(
+      () => loadTargetConfig('eastus', '["eastasia"]'),
+      /Unknown Azure target "eastus". Enabled regions: eastasia/,
     )
 
+    const root = fs.mkdtempSync(path.join(tmpdir(), 'cohort-azure-target-'))
+    t.after(() => fs.rmSync(root, { recursive: true, force: true }))
     const githubOutput = path.join(root, 'github-output')
     const resolver = fileURLToPath(new URL('../resolve-target.mjs', import.meta.url))
-    execFileSync(process.execPath, [resolver, 'europe-west', '--github-output'], {
-      cwd: root,
-      env: { ...process.env, GITHUB_OUTPUT: githubOutput },
+    execFileSync(process.execPath, [resolver, 'eastus', '--github-output'], {
+      env: {
+        ...process.env,
+        AZURE_REGIONS: '["eastasia", "eastus"]',
+        GITHUB_OUTPUT: githubOutput,
+      },
     })
 
     const outputs = fs.readFileSync(githubOutput, 'utf8').trimEnd().split('\n')
-    assert.ok(outputs.includes('resource_group_var=AZURE_RESOURCE_GROUP_EUROPE_WEST'))
-    assert.ok(outputs.includes('web_app_name=cohort-website-westeurope'))
+    assert.deepEqual(Object.fromEntries(outputs.map((line) => line.split('='))), {
+      target: 'eastus',
+      resource_group: 'rg-corhort-website-eastus',
+      web_app_name: 'cohort-website-eastus',
+      infra_environment: 'azure-infra-eastus',
+      concurrency_group: 'azure-target-eastus',
+      site_url_var: 'AZURE_SITE_URL_EASTUS',
+    })
   })
 
-  it('rejects unknown or traversal target names', () => {
+  it('rejects path-like targets and missing or invalid region settings', () => {
     assert.throws(() => loadTargetConfig('../main'), /Invalid target/)
-    assert.throws(() => loadTargetConfig('nonexistent'), /Unknown Azure target/)
+    assert.throws(() => loadTargetConfig('eastasia', ''), /Set the repository.*AZURE_REGIONS/)
+    assert.throws(() => loadTargetConfig('eastasia', "['eastasia']"), /must be a valid JSON array/)
+    for (const regions of ['"eastasia"', '[]', '["eastasia", "eastasia"]', '["East Asia"]']) {
+      assert.throws(() => loadTargetConfig('eastasia', regions), /non-empty array of unique/)
+    }
   })
 })
 

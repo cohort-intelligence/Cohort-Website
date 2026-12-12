@@ -4,12 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Regional Azure target (maps to infra/azure/targets/<target>.json)
+        description: Azure region enabled in the AZURE_REGIONS repository variable
         required: true
-        type: choice
-        default: eastasia
-        options:
-          - eastasia
+        type: string
 
 permissions: {}
 
@@ -21,10 +18,9 @@ jobs:
       contents: read
     outputs:
       target: ${{ steps.target.outputs.target }}
-      location: ${{ steps.target.outputs.location }}
       concurrency_group: ${{ steps.target.outputs.concurrency_group }}
       site_url_var: ${{ steps.target.outputs.site_url_var }}
-      resource_group_var: ${{ steps.target.outputs.resource_group_var }}
+      resource_group: ${{ steps.target.outputs.resource_group }}
       web_app_name: ${{ steps.target.outputs.web_app_name }}
     steps:
       - name: Enforce main branch for Azure releases
@@ -46,6 +42,7 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ inputs.target }}
+          AZURE_REGIONS: ${{ vars.AZURE_REGIONS }}
         run: node deploy/azure/resolve-target.mjs "$TARGET" --github-output
 
   build:
@@ -59,7 +56,7 @@ jobs:
       site_url: ${{ vars[needs.prepare.outputs.site_url_var] || vars.AZURE_SITE_URL || '' }}
       allow_placeholder_site_url: false
       upload_artifact: true
-      artifact_name: azure-web-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact_name: azure-web-${{ needs.prepare.outputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
       artifact_retention_days: 90
 
   deploy:
@@ -88,8 +85,6 @@ jobs:
           AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
           AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
-          RESOURCE_GROUP_VAR: ${{ needs.prepare.outputs.resource_group_var }}
           TARGET: ${{ needs.prepare.outputs.target }}
         run: |
           set -euo pipefail
@@ -97,7 +92,6 @@ jobs:
           [[ -z "$AZURE_CLIENT_ID" ]] && missing+=("secret:AZURE_CLIENT_ID")
           [[ -z "$AZURE_TENANT_ID" ]] && missing+=("secret:AZURE_TENANT_ID")
           [[ -z "$AZURE_SUBSCRIPTION_ID" ]] && missing+=("secret:AZURE_SUBSCRIPTION_ID")
-          [[ -z "$AZURE_RESOURCE_GROUP" ]] && missing+=("var:$RESOURCE_GROUP_VAR")
           if (( ${#missing[@]} > 0 )); then
             echo "::error::Release target ${TARGET} is missing required Azure environment configuration: ${missing[*]}"
             exit 1
@@ -140,19 +134,19 @@ jobs:
         id: hosts
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
           WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           staging_host=$(az webapp show \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --resource-group "$RESOURCE_GROUP" \
             --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --query defaultHostName \
             -o tsv)
           prod_host=$(az webapp show \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --resource-group "$RESOURCE_GROUP" \
             --name "$WEB_APP_NAME" \
             --query defaultHostName \
             -o tsv)
@@ -167,13 +161,13 @@ jobs:
       - name: Deploy verified ZIP to staging slot (no remote build)
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
           WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           az webapp deploy \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --resource-group "$RESOURCE_GROUP" \
             --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --src-path dist/azure/cohort-website.zip \
@@ -200,13 +194,13 @@ jobs:
       - name: Swap verified staging slot into production
         shell: bash
         env:
-          AZURE_RESOURCE_GROUP: ${{ vars[needs.prepare.outputs.resource_group_var] }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
           WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           STAGING_SLOT: ${{ vars.AZURE_STAGING_SLOT || 'staging' }}
         run: |
           set -euo pipefail
           az webapp deployment slot swap \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --resource-group "$RESOURCE_GROUP" \
             --name "$WEB_APP_NAME" \
             --slot "$STAGING_SLOT" \
             --target-slot production
@@ -230,7 +224,8 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
-          LOCATION: ${{ needs.prepare.outputs.location }}
+          RESOURCE_GROUP: ${{ needs.prepare.outputs.resource_group }}
+          WEB_APP_NAME: ${{ needs.prepare.outputs.web_app_name }}
           ARTIFACT_NAME: ${{ needs.build.outputs.artifact_name }}
           PACKAGE_SHA256: ${{ needs.build.outputs.package_sha256 }}
           SITE_URL: ${{ needs.build.outputs.site_url }}
@@ -240,7 +235,9 @@ jobs:
           staging_display="${STAGING_HOST:+https://${STAGING_HOST}}"
           prod_display="${PROD_HOST:+https://${PROD_HOST}}"
           cat <<EOF >> "$GITHUB_STEP_SUMMARY"
-          ### Azure Release Summary (${TARGET} / ${LOCATION})
+          ### Azure Release Summary (${TARGET})
+          - **Resource group:** ${RESOURCE_GROUP}
+          - **Web App:** ${WEB_APP_NAME}
           - **Commit:** \`${GITHUB_SHA}\`
           - **Artifact (LKG archive):** \`${ARTIFACT_NAME}\`
           - **ZIP SHA-256:** \`${PACKAGE_SHA256}\`

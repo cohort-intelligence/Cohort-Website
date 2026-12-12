@@ -1,13 +1,7 @@
 targetScope = 'resourceGroup'
 
-@description('Explicit Azure region for the App Service resources. Never derived from the resource group location.')
+@description('Explicit Azure region validated by the workflows. Never derived from the resource group location.')
 param location string
-
-@description('Logical regional target name (for example, eastasia).')
-param target string
-
-@description('Name of the Linux App Service plan.')
-param appServicePlanName string
 
 @description('Name of the pre-production staging slot.')
 param stagingSlotName string = 'staging'
@@ -45,11 +39,11 @@ param appCommandLine string = 'node server.mjs'
 param tags object = {}
 
 module site 'modules/web-app.bicep' = {
-  name: 'cohort-website-${target}'
+  name: 'cohort-website-${location}'
   params: {
     location: location
-    target: target
-    appServicePlanName: appServicePlanName
+    target: location
+    appServicePlanName: 'asp-cohort-web-${location}'
     webAppName: 'cohort-website-${location}'
     stagingSlotName: stagingSlotName
     skuName: skuName
@@ -57,7 +51,10 @@ module site 'modules/web-app.bicep' = {
     skuCapacity: skuCapacity
     linuxFxVersion: linuxFxVersion
     appCommandLine: appCommandLine
-    tags: tags
+    tags: union({
+      environment: 'production'
+      regionTarget: location
+    }, tags)
   }
 }
 

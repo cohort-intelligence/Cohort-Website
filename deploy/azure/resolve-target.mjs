@@ -1,53 +1,59 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const TARGET_PATTERN = /^[a-z][a-z0-9-]{1,31}$/
-const REQUIRED_STRING_FIELDS = [
-  'target',
-  'location',
-  'bicepparam',
-  'infraEnvironment',
-  'concurrencyGroup',
-  'siteUrlVar',
-]
+const REGION_PATTERN = /^[a-z][a-z0-9]{1,31}$/
 
-export function loadTargetConfig(target, { repoRoot = process.cwd() } = {}) {
-  if (typeof target !== 'string' || !TARGET_PATTERN.test(target)) {
+function isRegionCode(value) {
+  return typeof value === 'string' && REGION_PATTERN.test(value)
+}
+
+function loadRegions(value) {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new Error('Set the repository Actions variable AZURE_REGIONS (e.g. ["eastasia"]).')
+  }
+
+  let regions
+  try {
+    regions = JSON.parse(value)
+  } catch (error) {
+    throw new Error('AZURE_REGIONS must be a valid JSON array (e.g. ["eastasia"]).', {
+      cause: error,
+    })
+  }
+
+  if (
+    !Array.isArray(regions) ||
+    regions.length === 0 ||
+    !regions.every(isRegionCode) ||
+    new Set(regions).size !== regions.length
+  ) {
     throw new Error(
-      `Invalid target "${String(target)}". Expected lowercase alphanumeric/hyphen target name (for example, eastasia).`,
+      'AZURE_REGIONS must contain a non-empty array of unique lowercase Azure region codes.',
+    )
+  }
+  return regions
+}
+
+export function loadTargetConfig(target, regionList = process.env.AZURE_REGIONS) {
+  if (!isRegionCode(target)) {
+    throw new Error(
+      `Invalid target "${String(target)}". Enter an Azure region code such as eastasia.`,
     )
   }
 
-  const configPath = path.resolve(repoRoot, 'infra/azure/targets', `${target}.json`)
-  if (!fs.existsSync(configPath)) {
-    throw new Error(
-      `Unknown Azure target "${target}": missing ${path.relative(repoRoot, configPath)}.`,
-    )
+  const regions = loadRegions(regionList)
+  if (!regions.includes(target)) {
+    throw new Error(`Unknown Azure target "${target}". Enabled regions: ${regions.join(', ')}.`)
   }
 
-  const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'))
-
-  for (const field of REQUIRED_STRING_FIELDS) {
-    if (typeof parsed[field] !== 'string' || parsed[field].trim() === '') {
-      throw new Error(`Target config ${configPath} is missing required string field "${field}".`)
-    }
+  return {
+    target,
+    resourceGroup: `rg-corhort-website-${target}`,
+    webAppName: `cohort-website-${target}`,
+    infraEnvironment: `azure-infra-${target}`,
+    concurrencyGroup: `azure-target-${target}`,
+    siteUrlVar: `AZURE_SITE_URL_${target.toUpperCase()}`,
   }
-
-  if (parsed.target !== target) {
-    throw new Error(
-      `Target config ${configPath} declares target "${parsed.target}", expected "${target}".`,
-    )
-  }
-
-  const bicepparamPath = path.resolve(repoRoot, parsed.bicepparam)
-  if (!fs.existsSync(bicepparamPath)) {
-    throw new Error(
-      `Target config ${configPath} references missing bicepparam file "${parsed.bicepparam}".`,
-    )
-  }
-
-  return parsed
 }
 
 function writeGithubOutputs(entries) {
@@ -71,16 +77,13 @@ function runCli(argv) {
   const toGithubOutput = argv.includes('--github-output')
 
   const config = loadTargetConfig(target)
-  const varSuffix = config.target.toUpperCase().replaceAll('-', '_')
   const outputs = {
     target: config.target,
-    location: config.location,
-    bicepparam: config.bicepparam,
+    resource_group: config.resourceGroup,
+    web_app_name: config.webAppName,
     infra_environment: config.infraEnvironment,
     concurrency_group: config.concurrencyGroup,
     site_url_var: config.siteUrlVar,
-    resource_group_var: `AZURE_RESOURCE_GROUP_${varSuffix}`,
-    web_app_name: `cohort-website-${config.location}`,
   }
 
   if (toGithubOutput) {
