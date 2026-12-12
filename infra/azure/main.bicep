@@ -6,13 +6,32 @@ param location string
 @description('Additional resource tags.')
 param tags object = {}
 
+var commonTags = union(
+  {
+    application: 'cohort-website'
+    environment: 'production'
+    managedBy: 'bicep'
+    target: location
+  },
+  tags
+)
+
+module plan 'modules/app-service-plan.bicep' = {
+  name: 'asp-cohort-web-${location}'
+  params: {
+    location: location
+    name: 'asp-cohort-web-${location}'
+    tags: commonTags
+  }
+}
+
 module site 'modules/web-app.bicep' = {
   name: 'cohort-website-${location}'
   params: {
     location: location
-    appServicePlanName: 'asp-cohort-web-${location}'
+    appServicePlanId: plan.outputs.id
     webAppName: 'cohort-website-${location}'
-    tags: union({ environment: 'production' }, tags)
+    tags: commonTags
   }
 }
 
