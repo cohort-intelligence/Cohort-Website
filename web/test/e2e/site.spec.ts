@@ -90,6 +90,12 @@ test('home page shows every planned section in both languages', async ({ page })
     await expect(page.locator('#start pre')).toContainText('npm run dev')
     await expect(page.locator('#engineering li')).toHaveCount(3)
     await expect(page.locator('#team li')).toHaveCount(2)
+    for (const github of ['Wixee', 'zhaopeng10123-cyber']) {
+      const link = page.locator('#team').getByRole('link', { name: new RegExp(`@${github}`) })
+      await expect(link).toHaveAttribute('href', `https://github.com/${github}`)
+      await expect(link).toHaveAttribute('target', '_blank')
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    }
   }
   await page.goto('./')
   await expect(page.locator('h1')).toHaveText('One desktop workspace for multi-agent teams.')
