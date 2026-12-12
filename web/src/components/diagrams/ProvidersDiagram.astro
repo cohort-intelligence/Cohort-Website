@@ -1,0 +1,81 @@
+---
+import Arrowhead from './Arrowhead.astro'
+import Box from './Box.astro'
+import './diagram.css'
+
+interface Props {
+  label: string
+}
+
+// Mirrors providerRuntime() in cohort/src/shared/provider-runtime.ts.
+const mapping = [
+  ['Responses', 'Codex'],
+  ['Chat Completions', 'Copilot'],
+  ['Anthropic Messages', 'Claude Code'],
+  ['Copilot token', 'Copilot'],
+  ['Gemini API key', 'Gemini'],
+]
+---
+
+<svg class="diagram" viewBox="0 0 760 276" role="img" aria-label={Astro.props.label}>
+  <Arrowhead />
+
+  <Box
+    x={0}
+    y={0}
+    width={200}
+    height={92}
+    name="Built-in account"
+    details={['Codex · Claude Code', 'Gemini · Copilot logins']}
+  />
+  <Box
+    x={0}
+    y={116}
+    width={200}
+    height={92}
+    name="Custom connection"
+    details={['endpoint + protocol', 'encrypted env values']}
+  />
+
+  <Box x={260} y={0} width={270} height={208} name="runtime mapping" kind="box-strong" />
+  {mapping.map(([protocol, harness], index) => (
+    <>
+      <text class="detail" x="276" y={62 + index * 28}>
+        {protocol}
+      </text>
+      <text class="detail" x="426" y={62 + index * 28}>
+        → {harness}
+      </text>
+    </>
+  ))}
+
+  <Box
+    x={590}
+    y={0}
+    width={170}
+    height={92}
+    name="Harness adapter"
+    details={['SDK or CLI in a', 'child process']}
+  />
+  <Box
+    x={590}
+    y={116}
+    width={170}
+    height={92}
+    name="Model catalogue"
+    details={['read live from the', 'same connection']}
+  />
+
+  <path class="wire" d="M 200 46.5 H 259" marker-end="url(#diagram-arrow)"></path>
+  <path class="wire" d="M 200 162.5 H 259" marker-end="url(#diagram-arrow)"></path>
+  <path class="wire" d="M 530 46.5 H 589" marker-end="url(#diagram-arrow)"></path>
+  <path class="wire" d="M 530 162.5 H 589" marker-end="url(#diagram-arrow)"></path>
+
+  <path class="wire wire-dashed" d="M 0 228.5 H 760"></path>
+  <text class="name" x="0" y="252">
+    RoutedAgentRuntime
+  </text>
+  <text class="detail" x="0" y="271">
+    no protocol conversion · no alias mapping · no failover to another connection
+  </text>
+</svg>

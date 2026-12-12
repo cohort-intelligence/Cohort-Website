@@ -1,0 +1,85 @@
+---
+import { dictionary, type Locale } from '../../i18n'
+
+interface Props {
+  locale: Locale
+}
+
+const t = dictionary(Astro.props.locale)
+---
+
+<section class="section" id="why">
+  <div class="container why">
+    <header class="why-header">
+      <p class="eyebrow">{t.why.eyebrow}</p>
+      <h2 class="section-title">{t.why.title}</h2>
+    </header>
+    <ol class="why-list">
+      {t.why.items.map((item, index) => (
+        <li>
+          <span class="why-index" aria-hidden="true">
+            {String(index + 1).padStart(2, '0')}
+          </span>
+          <div>
+            <h3>{item.title}</h3>
+            <p>{item.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .why {
+    display: grid;
+    gap: 40px 64px;
+  }
+
+  .why-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .why-list li {
+    display: grid;
+    grid-template-columns: 40px 1fr;
+    gap: 8px;
+    padding-block: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .why-list li:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .why-index {
+    padding-top: 3px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .why-list h3 {
+    font-size: 18px;
+  }
+
+  .why-list p {
+    max-width: 62ch;
+    margin-top: 6px;
+    color: var(--muted);
+  }
+
+  @media (min-width: 900px) {
+    .why {
+      grid-template-columns: 5fr 7fr;
+    }
+
+    .why-header {
+      position: sticky;
+      top: calc(var(--chrome-height) + 32px);
+      align-self: start;
+    }
+  }
+</style>

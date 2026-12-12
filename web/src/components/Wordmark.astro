@@ -1,0 +1,58 @@
+---
+// Static "cohort" wordmark for small sizes. It shares its geometry with
+// LogoDraw and uses the wider optical joint of the app's wordmark-ui.svg.
+import {
+  C_JOINT_WIDTH_COMPACT,
+  C_SIZE,
+  cPath,
+  cTransform,
+  jointPath,
+  wordmark,
+} from '../brand/geometry'
+
+interface Props {
+  label: string
+  /** Unique per page: it names this instance's SVG mask. */
+  id: string
+  height?: number
+}
+
+const { label, id, height = 20 } = Astro.props
+const maskId = `${id}-joint`
+const width = Math.round((height * wordmark.width) / wordmark.height)
+---
+
+<svg
+  class="wordmark"
+  viewBox={`0 0 ${wordmark.width} ${wordmark.height}`}
+  width={width}
+  height={height}
+  role="img"
+  aria-label={label}
+>
+  <defs>
+    <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width={C_SIZE} height={C_SIZE}>
+      <rect width={C_SIZE} height={C_SIZE} fill="white"></rect>
+      <path
+        d={jointPath()}
+        fill="none"
+        stroke="black"
+        stroke-width={C_JOINT_WIDTH_COMPACT}
+        stroke-linecap="round"
+      ></path>
+    </mask>
+  </defs>
+  <g transform={cTransform()}>
+    <path d={cPath()} fill="currentColor" mask={`url(#${maskId})`}></path>
+  </g>
+  {wordmark.glyphs.map((glyph) => (
+    <path d={glyph.path} transform={glyph.transform} fill="currentColor" />
+  ))}
+</svg>
+
+<style>
+  .wordmark {
+    flex-shrink: 0;
+    color: var(--bright);
+  }
+</style>

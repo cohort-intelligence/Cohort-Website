@@ -1,0 +1,93 @@
+---
+import Arrowhead from './Arrowhead.astro'
+import Box from './Box.astro'
+import './diagram.css'
+
+interface Props {
+  label: string
+}
+
+const adapters = ['Codex', 'Claude Code', 'Gemini', 'Copilot']
+const adapterWidth = 111
+const adapterGap = 12
+const adapterStart = 280
+const adapterCentre = (index: number): number =>
+  adapterStart + index * (adapterWidth + adapterGap) + adapterWidth / 2
+---
+
+<svg class="diagram" viewBox="0 0 760 322" role="img" aria-label={Astro.props.label}>
+  <Arrowhead />
+
+  <rect class="box-dashed" x="0.5" y="0.5" width="759" height="43" rx="8"></rect>
+  <text class="name" x="16" y="27">
+    shared/
+  </text>
+  <text class="detail" x="84" y="27">
+    zod schemas · IPC endpoint registry · product models
+  </text>
+  {[100, 380, 660].map((x) => (
+    <path class="wire wire-dashed" d={`M ${x}.5 44 V 80`} />
+  ))}
+
+  <Box
+    x={0}
+    y={80}
+    width={200}
+    height={76}
+    name="renderer/"
+    details={['React views · sandboxed']}
+  />
+  <Box x={280} y={80} width={200} height={76} name="preload/" details={['typed desktop bridge']} />
+  <Box x={560} y={80} width={200} height={76} name="main/" details={['storage · execution']} />
+
+  <text class="detail" x="240" y="101" text-anchor="middle">
+    call
+  </text>
+  <path class="wire" d="M 200 108.5 H 279" marker-end="url(#diagram-arrow)"></path>
+  <text class="detail" x="520" y="101" text-anchor="middle">
+    invoke
+  </text>
+  <path class="wire" d="M 480 108.5 H 559" marker-end="url(#diagram-arrow)"></path>
+  <path class="wire" d="M 560 130.5 H 481" marker-end="url(#diagram-arrow)"></path>
+  <text class="detail" x="520" y="147" text-anchor="middle">
+    event
+  </text>
+  <path class="wire" d="M 280 130.5 H 201" marker-end="url(#diagram-arrow)"></path>
+  <text class="detail" x="240" y="147" text-anchor="middle">
+    result
+  </text>
+
+  <path class="wire" d="M 660.5 156 V 195" marker-end="url(#diagram-arrow)"></path>
+  <Box x={560} y={196} width={200} height={44} name="runtime factory" centered />
+  <path
+    class="wire"
+    d={`M 660.5 240 V 258.5 M ${adapterCentre(0)} 258.5 H ${adapterCentre(3)}`}
+  ></path>
+  {adapters.map((name, index) => (
+    <>
+      <path class="wire" d={`M ${adapterCentre(index)} 258.5 V 277`} />
+      <Box
+        x={adapterStart + index * (adapterWidth + adapterGap)}
+        y={278}
+        width={adapterWidth}
+        height={44}
+        name={name}
+        centered
+      />
+    </>
+  ))}
+
+  <Box
+    x={0}
+    y={196}
+    width={190}
+    height={126}
+    name="ToolAgentRuntime"
+    details={['permissions · approvals', 'MCP · Shell · files', 'grants · redaction']}
+    kind="box-strong"
+  />
+  <text class="detail" x="235" y="292" text-anchor="middle">
+    tool calls
+  </text>
+  <path class="wire" d="M 280 300.5 H 191" marker-end="url(#diagram-arrow)"></path>
+</svg>

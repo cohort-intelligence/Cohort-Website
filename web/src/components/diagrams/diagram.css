@@ -1,0 +1,51 @@
+/* Shared drawing styles for the engineering diagrams. Everything is drawn with
+   theme tokens, so the diagrams stay monochrome and follow contrast settings. */
+.diagram {
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+  font-family: var(--font-mono);
+}
+
+.diagram .box {
+  fill: var(--sidebar);
+  stroke: var(--border);
+}
+
+.diagram .box-strong {
+  fill: var(--raised);
+  stroke: var(--border-strong);
+}
+
+.diagram .box-dashed {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-dasharray: 3 4;
+}
+
+.diagram .name {
+  fill: var(--bright);
+  font-size: 13px;
+}
+
+.diagram .detail {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.diagram .caps {
+  letter-spacing: 0.08em;
+}
+
+.diagram .wire {
+  fill: none;
+  stroke: var(--border-strong);
+}
+
+.diagram .wire-dashed {
+  stroke-dasharray: 3 4;
+}
+
+.diagram .arrow-head {
+  fill: var(--border-strong);
+}

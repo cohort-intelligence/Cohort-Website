@@ -1,0 +1,105 @@
+---
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right'
+import { memberProfileUrl, team } from '../../data/team'
+import { dictionary, type Locale } from '../../i18n'
+
+interface Props {
+  locale: Locale
+}
+
+const t = dictionary(Astro.props.locale)
+---
+
+<section class="section" id="team">
+  <div class="container team">
+    <div>
+      <p class="eyebrow">{t.team.eyebrow}</p>
+      <h2 class="section-title">{t.team.title}</h2>
+      <p class="section-lead">{t.team.lead}</p>
+    </div>
+    <ul class="team-list">
+      {team.map((member) => (
+        <li>
+          <a
+            class="team-member"
+            href={memberProfileUrl(member)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span class="team-name">{member.name ?? `@${member.github}`}</span>
+            <span class="team-handle">
+              {member.name ? `@${member.github}` : 'GitHub'}
+              <ArrowUpRight size={14} aria-hidden="true" />
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .team {
+    display: grid;
+    gap: 32px 64px;
+    align-items: end;
+  }
+
+  .team-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .team-list li {
+    border-top: 1px solid var(--border);
+  }
+
+  .team-list li:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .team-member {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin-block: 4px;
+    padding: 12px;
+    border-radius: var(--radius);
+    text-decoration: none;
+    transition: background-color 120ms ease;
+  }
+
+  .team-member:hover {
+    background: var(--hover);
+  }
+
+  .team-name {
+    color: var(--bright);
+    font-family: var(--font-display);
+    font-size: 18px;
+  }
+
+  .team-handle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    transition: color 120ms ease;
+  }
+
+  .team-member:hover .team-handle,
+  .team-member:focus-visible .team-handle {
+    color: var(--bright);
+  }
+
+  @media (min-width: 900px) {
+    .team {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

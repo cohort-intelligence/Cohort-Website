@@ -1,0 +1,106 @@
+---
+import ArrowUpRight from '@lucide/astro/icons/arrow-up-right'
+import multiAgent from '../../assets/product/demo-multi-agent-dark.gif'
+import approvals from '../../assets/product/demo-plugins-approvals-dark.gif'
+import providers from '../../assets/product/demo-providers-dark.gif'
+import { repositoryFile } from '../../data/site'
+import { dictionary, type Locale } from '../../i18n'
+
+interface Props {
+  locale: Locale
+}
+
+const t = dictionary(Astro.props.locale)
+
+// Order matches t.features.items.
+const media = [
+  { image: multiAgent, href: repositoryFile('docs/user-guide.md') },
+  { image: providers, href: repositoryFile('docs/providers.md') },
+  { image: approvals, href: repositoryFile('docs/plugins-and-tools.md') },
+]
+---
+
+<section class="section" id="features">
+  <div class="container">
+    <p class="eyebrow">{t.features.eyebrow}</p>
+    <h2 class="section-title">{t.features.title}</h2>
+    <div class="features">
+      {t.features.items.map((item, index) => {
+        const entry = media[index]
+        return (
+          entry && (
+            <article class="feature">
+              <div class="feature-text">
+                <span class="feature-index" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <h3>{item.title}</h3>
+                <p>{item.body}</p>
+                <a class="text-link" href={entry.href}>
+                  {item.link}
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              </div>
+              <div class="frame">
+                <img
+                  src={entry.image.src}
+                  width={entry.image.width}
+                  height={entry.image.height}
+                  alt={item.alt}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </div>
+            </article>
+          )
+        )
+      })}
+    </div>
+  </div>
+</section>
+
+<style>
+  .features {
+    display: grid;
+    gap: clamp(56px, 8vw, 96px);
+    margin-top: clamp(40px, 6vw, 64px);
+  }
+
+  .feature {
+    display: grid;
+    gap: 24px 48px;
+    align-items: start;
+  }
+
+  .feature-index {
+    display: block;
+    margin-bottom: 12px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .feature h3 {
+    font-size: 22px;
+  }
+
+  .feature p {
+    margin-block: 12px 16px;
+    color: var(--muted);
+  }
+
+  .feature .frame {
+    box-shadow: var(--popup-shadow);
+  }
+
+  @media (min-width: 900px) {
+    .feature {
+      grid-template-columns: 4fr 8fr;
+    }
+
+    .feature-text {
+      position: sticky;
+      top: calc(var(--chrome-height) + 32px);
+    }
+  }
+</style>
