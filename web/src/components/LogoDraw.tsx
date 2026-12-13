@@ -17,7 +17,7 @@ import './LogoDraw.css'
 const useBrowserLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 /**
- * Draws the Cohort wordmark from its parameters: the ring is swept between its
+ * Draws the cohort wordmark from its parameters: the ring is swept between its
  * two radii, filled, cut by the joint curve, then joined by the letters.
  *
  * The server renders the finished wordmark. A visitor without JavaScript, or

@@ -1,4 +1,4 @@
-// TypeScript port of the parametric "Open C" in the Cohort repository
+// TypeScript port of the parametric "Open C" in the cohort repository
 // (design/brand-options/cohort/identity.py). The constants and the path
 // construction mirror that script; test/unit/geometry.test.ts checks the
 // result against the geometry.json it generates.

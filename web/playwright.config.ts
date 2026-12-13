@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test'
 // The suite runs against a production build served from the same sub-path that
 // GitHub Pages uses, so a root-relative asset or link fails here first.
 const port = 4321
-const basePath = '/Cohort-Website/'
+const basePath = '/cohort-Website/'
 const origin = `http://localhost:${port}`
 
 // Playwright's bundled Chromium is the default. Where its download is not

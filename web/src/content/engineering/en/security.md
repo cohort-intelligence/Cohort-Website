@@ -1,12 +1,12 @@
 ---
 title: Keeping API keys out of everything
-summary: Where Cohort stores provider credentials, what reaches a child process, and what the design does not protect against.
+summary: Where cohort stores provider credentials, what reaches a child process, and what the design does not protect against.
 order: 3
 source: docs/credential-security.md
 diagram: Saving a credential goes from a write-only settings form to a version 1 envelope carrying id, name and binding, then to safeStorage backed by DPAPI or Keychain, and ends as ciphertext on disk with no plaintext fallback. Running a turn decrypts and verifies id, name and binding, builds a child environment from an allowlist plus the one connection, starts the harness process without putting secrets in argv or config files, and redacts output, logs and errors.
 ---
 
-A custom connection is, in practice, an API key in an environment variable. Cohort also starts command-line tools, runs shells, launches MCP servers, and writes conversation history to disk. Each of those is a place a key could end up. The design goal is short: a key is readable in one process, for one turn, and nowhere else.
+A custom connection is, in practice, an API key in an environment variable. cohort also starts command-line tools, runs shells, launches MCP servers, and writes conversation history to disk. Each of those is a place a key could end up. The design goal is short: a key is readable in one process, for one turn, and nowhere else.
 
 ## Encrypted by the operating system, or not saved
 
@@ -16,7 +16,7 @@ There is no plaintext fallback. If OS encryption is unavailable, or the platform
 
 ## A value is bound to its connection
 
-Cohort does not encrypt the bare value. It encrypts a small JSON envelope:
+cohort does not encrypt the bare value. It encrypts a small JSON envelope:
 
 ```json
 { "v": 1, "id": "<profileId>", "name": "<VAR_NAME>", "binding": "<sha256>", "value": "<secret>" }
@@ -28,7 +28,7 @@ The reason is specific. `safeStorage` on macOS uses AES-CBC without authenticati
 
 ## A child process gets almost nothing
 
-When a turn starts, the harness child process does not inherit Cohort's environment. Its environment is built from an empty map:
+When a turn starts, the harness child process does not inherit cohort's environment. Its environment is built from an empty map:
 
 1. A short allowlist of system variables such as `PATH`, `HOME` and `TEMP`.
 2. The values of the one selected connection.
@@ -45,7 +45,7 @@ A secret has one home. It is never written to `argv`, generated configuration fi
 
 The settings form is write-only. Only variable names cross back to the page, and leaving a field blank keeps the saved value.
 
-Shell commands and MCP servers that an agent uses through Cohort run in a separate tool runtime, and that runtime never receives Provider variables.
+Shell commands and MCP servers that an agent uses through cohort run in a separate tool runtime, and that runtime never receives Provider variables.
 
 ## Redaction that does not corrupt output
 
@@ -63,4 +63,4 @@ The boundary is your operating-system user account.
 
 The design protects against a copied disk, backup or cloud-synced folder, against keys leaking into Git, logs or exports, against other user accounts on the machine, and against one connection's key reaching another connection's process.
 
-It does not protect against malicious code already running as you. That code can ask DPAPI or the unlocked Keychain for the same secrets, attach a debugger, or read a child's environment. No desktop app can prevent that, and Cohort's documentation states the limit instead of implying more.
+It does not protect against malicious code already running as you. That code can ask DPAPI or the unlocked Keychain for the same secrets, attach a debugger, or read a child's environment. No desktop app can prevent that, and cohort's documentation states the limit instead of implying more.

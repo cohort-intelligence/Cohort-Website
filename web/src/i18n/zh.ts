@@ -2,14 +2,14 @@ import type { Dictionary } from './en'
 
 export const zh: Dictionary = {
   meta: {
-    title: 'Cohort：面向多 Agent 团队的桌面工作区',
+    title: 'cohort：面向多 Agent 团队的桌面工作区',
     description:
-      'Cohort 是一个开源、本地优先的桌面工作区。各司其职的 Agent 在你的机器上并肩实现、评审、验证每一处改动。',
+      'cohort 是一个开源、本地优先的桌面工作区。各司其职的 Agent 在你的机器上并肩实现、评审、验证每一处改动。',
     engineeringTitle: '工程设计',
   },
   nav: {
     label: '主导航',
-    home: 'Cohort 首页',
+    home: 'cohort 首页',
     skip: '跳到正文',
     features: '功能',
     engineering: '工程设计',
@@ -17,17 +17,17 @@ export const zh: Dictionary = {
     switchLanguage: '切换到英文',
   },
   hero: {
-    logo: 'Cohort',
+    logo: 'cohort',
     headline: '面向多 Agent 团队的桌面工作区。',
     lead: '开源，本地优先。官方账号和自定义环境变量连接可以混用，让各司其职的 Agent 在你的机器上并肩实现、评审、验证每一处改动。',
     primary: '从源码构建',
     secondary: '在 GitHub 上查看',
     facts: ['Apache-2.0', 'macOS 和 Windows', '不需要账号或中转服务器'],
     imageAlt:
-      'Cohort 桌面工作区：左侧 Coordinator 把任务分派给 Implementer 和 Reviewer，右侧并排显示 Git 改动。',
+      'cohort 桌面工作区：左侧 Coordinator 把任务分派给 Implementer 和 Reviewer，右侧并排显示 Git 改动。',
   },
   why: {
-    eyebrow: '为什么用 Cohort',
+    eyebrow: '为什么用 cohort',
     title: '一支 Agent 团队，就在你自己的机器上。',
     items: [
       {
@@ -107,7 +107,7 @@ export const zh: Dictionary = {
     all: '全部工程笔记',
     indexTitle: '工程笔记',
     indexLead:
-      'Cohort 是一个 Electron 应用，在同一套权限模型之下运行四家厂商的 Agent 运行时。这几篇笔记讲的是其中最费心思的部分。',
+      'cohort 是一个 Electron 应用，在同一套权限模型之下运行四家厂商的 Agent 运行时。这几篇笔记讲的是其中最费心思的部分。',
     back: '工程设计',
     source: '仓库中的完整文档',
     diagram: '示意图',
@@ -117,13 +117,13 @@ export const zh: Dictionary = {
   team: {
     eyebrow: '团队',
     title: '两个人做的。',
-    lead: 'Cohort 由两个人设计和开发。',
+    lead: 'cohort 由两个人设计和开发。',
   },
   footer: {
     license: '以 Apache-2.0 许可证开源',
-    repository: 'GitHub 上的 Cohort',
+    repository: 'GitHub 上的 cohort',
     website: '本站源码',
     disclaimer:
-      'Cohort 是独立项目，与 Anthropic、GitHub、Google、Microsoft、OpenAI 没有隶属关系，也未获得其背书。各厂商标识归其所有者所有。',
+      'cohort 是独立项目，与 Anthropic、GitHub、Google、Microsoft、OpenAI 没有隶属关系，也未获得其背书。各厂商标识归其所有者所有。',
   },
 }

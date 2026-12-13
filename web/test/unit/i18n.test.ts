@@ -47,9 +47,9 @@ describe('localePath', () => {
   })
 
   it('prefixes the deployment sub-path, with or without a trailing slash', () => {
-    expect(localePath('en', '/', '/Cohort-Website')).toBe('/Cohort-Website/')
-    expect(localePath('zh', '/engineering/', '/Cohort-Website/')).toBe(
-      '/Cohort-Website/zh/engineering/',
+    expect(localePath('en', '/', '/cohort-Website')).toBe('/cohort-Website/')
+    expect(localePath('zh', '/engineering/', '/cohort-Website/')).toBe(
+      '/cohort-Website/zh/engineering/',
     )
   })
 
