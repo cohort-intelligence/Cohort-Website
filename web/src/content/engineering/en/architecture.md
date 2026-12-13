@@ -1,12 +1,12 @@
 ---
 title: Three processes, one contract
-summary: How Cohort divides Electron's main, preload and renderer code, and why every message between them is checked on both sides.
+summary: How cohort divides Electron's main, preload and renderer code, and why every message between them is checked on both sides.
 order: 1
 source: docs/architecture.md
 diagram: The renderer calls the preload bridge, which invokes the main process; results and events travel back. All three import one shared set of schemas. In the main process a runtime factory selects one of four harness adapters, and every tool call they make goes through ToolAgentRuntime.
 ---
 
-Cohort starts agent runtimes from four vendors, reads and writes your repositories, opens terminals, and stores API keys. Its interface is a web page. The architecture exists to keep those two facts apart: the page should be able to ask for things, and nothing more.
+cohort starts agent runtimes from four vendors, reads and writes your repositories, opens terminals, and stores API keys. Its interface is a web page. The architecture exists to keep those two facts apart: the page should be able to ask for things, and nothing more.
 
 ## Four directories with one rule
 

@@ -13,7 +13,7 @@ import {
 } from '../../src/brand/geometry'
 import { LOGO_DURATION, PHASES, logoFrame } from '../../src/brand/timeline'
 
-// geometry.json is written by identity.py in the Cohort repository. These
+// geometry.json is written by identity.py in the cohort repository. These
 // checks fail if the TypeScript port and the Python source ever disagree.
 describe('Open C geometry', () => {
   it('computes the same ring path as identity.py', () => {

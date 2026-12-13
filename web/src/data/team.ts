@@ -5,7 +5,7 @@ export interface TeamMember {
   name?: string
 }
 
-// Listed by first commit to the Cohort repository. Roles and longer profiles
+// Listed by first commit to the cohort repository. Roles and longer profiles
 // are intentionally left out for now.
 export const team: TeamMember[] = [{ github: 'Wixee' }, { github: 'zhaopeng10123-cyber' }]
 

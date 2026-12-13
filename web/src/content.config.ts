@@ -9,7 +9,7 @@ const engineering = defineCollection({
     title: z.string(),
     summary: z.string(),
     order: z.number().int(),
-    /** Path of the document in the Cohort repository that the note draws on. */
+    /** Path of the document in the cohort repository that the note draws on. */
     source: z.string(),
     /** Text alternative for the note's diagram. */
     diagram: z.string(),

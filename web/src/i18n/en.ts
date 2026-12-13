@@ -3,14 +3,14 @@
 
 export const en = {
   meta: {
-    title: 'Cohort: one desktop workspace for multi-agent teams',
+    title: 'cohort: one desktop workspace for multi-agent teams',
     description:
-      'Cohort is an open-source, local-first desktop workspace where focused agents implement, review, and verify changes side by side on your machine.',
+      'cohort is an open-source, local-first desktop workspace where focused agents implement, review, and verify changes side by side on your machine.',
     engineeringTitle: 'Engineering',
   },
   nav: {
     label: 'Primary',
-    home: 'Cohort home',
+    home: 'cohort home',
     skip: 'Skip to content',
     features: 'Features',
     engineering: 'Engineering',
@@ -18,17 +18,17 @@ export const en = {
     switchLanguage: 'Switch to Chinese',
   },
   hero: {
-    logo: 'Cohort',
+    logo: 'cohort',
     headline: 'One desktop workspace for multi-agent teams.',
     lead: 'Open source and local-first. Mix official accounts and custom env-var connections so focused agents implement, review, and verify changes side by side on your machine.',
     primary: 'Build from source',
     secondary: 'View on GitHub',
     facts: ['Apache-2.0', 'macOS and Windows', 'No account or relay server'],
     imageAlt:
-      'Cohort desktop workspace: a Coordinator delegates to an Implementer and a Reviewer on the left, with Git diffs side by side on the right.',
+      'cohort desktop workspace: a Coordinator delegates to an Implementer and a Reviewer on the left, with Git diffs side by side on the right.',
   },
   why: {
-    eyebrow: 'Why Cohort',
+    eyebrow: 'Why cohort',
     title: 'A team of agents, on your own machine.',
     items: [
       {
@@ -109,7 +109,7 @@ export const en = {
     all: 'All engineering notes',
     indexTitle: 'Engineering notes',
     indexLead:
-      'Cohort is an Electron app that runs four vendor agent runtimes behind one permission model. These notes explain the parts that took the most care.',
+      'cohort is an Electron app that runs four vendor agent runtimes behind one permission model. These notes explain the parts that took the most care.',
     back: 'Engineering',
     source: 'Full document in the repository',
     diagram: 'Diagram',
@@ -119,14 +119,14 @@ export const en = {
   team: {
     eyebrow: 'Team',
     title: 'Built by two people.',
-    lead: 'Cohort is designed and built by a team of two.',
+    lead: 'cohort is designed and built by a team of two.',
   },
   footer: {
     license: 'Apache-2.0 licensed',
-    repository: 'Cohort on GitHub',
+    repository: 'cohort on GitHub',
     website: 'Website source',
     disclaimer:
-      'Cohort is an independent project and is not affiliated with or endorsed by Anthropic, GitHub, Google, Microsoft, or OpenAI. Vendor marks belong to their owners.',
+      'cohort is an independent project and is not affiliated with or endorsed by Anthropic, GitHub, Google, Microsoft, or OpenAI. Vendor marks belong to their owners.',
   },
 }
 
