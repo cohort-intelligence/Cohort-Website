@@ -14,8 +14,20 @@ concurrency:
 
 jobs:
   build:
-    name: Build and verify package
-    uses: ./.github/workflows/reusable-build.yml
-    with:
-      allow_placeholder_site_url: true
-      upload_artifact: false
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+        env:
+          SITE_URL: https://cohort-intelligence.github.io
+          BASE_PATH: /
