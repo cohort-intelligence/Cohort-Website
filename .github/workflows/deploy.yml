@@ -1,7 +1,9 @@
 name: Deploy Pages
 
-# Manual-only and main-guarded so normal pushes to main never publish.
+# Deploys automatically on pushes to main and supports manual main-only dispatches.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
