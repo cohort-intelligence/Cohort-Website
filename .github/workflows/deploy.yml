@@ -1,4 +1,4 @@
-name: Deploy Pages
+name: Deploy GitHub Pages
 
 # Manual-only so normal pushes to main never publish to GitHub Pages.
 on:
