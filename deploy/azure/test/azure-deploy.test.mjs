@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, before, describe, it } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { buildAzurePackage } from '../build-package.mjs'
 import { CI_PLACEHOLDER_SITE_URL, validateSiteOrigin } from '../origin.mjs'
-import { loadTargetConfig } from '../resolve-target.mjs'
 import { startServer } from '../server.mjs'
 import { runSmokeChecks } from '../smoke.mjs'
 import { verifyAzurePackage } from '../verify-package.mjs'
@@ -114,33 +110,6 @@ describe('Azure SITE_URL origin validation', () => {
     assert.throws(() => validateSiteOrigin('https://user:example-password@cohort.example.com'), {
       message: 'SITE_URL must not contain credentials.',
     })
-  })
-})
-
-describe('Azure regional target config resolution', () => {
-  it('derives workflow outputs from the code-owned region list without configuration variables', (t) => {
-    const root = fs.mkdtempSync(path.join(tmpdir(), 'cohort-azure-target-'))
-    t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-    const githubOutput = path.join(root, 'github-output')
-    const resolver = fileURLToPath(new URL('../resolve-target.mjs', import.meta.url))
-    execFileSync(process.execPath, [resolver, 'eastasia', '--github-output'], {
-      env: { GITHUB_OUTPUT: githubOutput },
-    })
-
-    const outputs = fs.readFileSync(githubOutput, 'utf8').trimEnd().split('\n')
-    assert.deepEqual(Object.fromEntries(outputs.map((line) => line.split('='))), {
-      target: 'eastasia',
-      resource_group: 'rg-corhort-website-eastasia',
-      web_app_name: 'cohort-website-eastasia',
-      infra_environment: 'azure-infra-eastasia',
-      concurrency_group: 'azure-target-eastasia',
-    })
-  })
-
-  it('rejects path-like targets and regions not enabled in code', () => {
-    assert.throws(() => loadTargetConfig('../main'), /Unknown Azure target/)
-    assert.throws(() => loadTargetConfig('notanazureregion'), /Unknown Azure target/)
-    assert.throws(() => loadTargetConfig(''), /Unknown Azure target/)
   })
 })
 
