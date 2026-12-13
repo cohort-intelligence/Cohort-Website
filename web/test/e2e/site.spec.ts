@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Paths are relative to the configured baseURL, which includes the GitHub
 // Pages sub-path.
-const BASE_PATH = '/Cohort-Website/'
+const BASE_PATH = '/cohort-Website/'
 const NOTES = ['architecture', 'providers', 'security']
 const PAGES = [
   { path: './', lang: 'en' },
@@ -119,7 +119,7 @@ test('navigation reaches the engineering notes and back', async ({ page }) => {
 
   await page.getByRole('link', { name: /Next/ }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE_PATH}engineering/security/$`))
-  await page.getByRole('link', { name: 'Cohort home' }).click()
+  await page.getByRole('link', { name: 'cohort home' }).click()
   await expect(page).toHaveURL(new RegExp(`${BASE_PATH}$`))
 })
 
@@ -248,7 +248,7 @@ test.describe('logo', () => {
     await page.goto('./')
     const logo = page.locator('.logo-draw')
     await expect(logo).toBeVisible()
-    await expect(logo.getByRole('img', { name: 'Cohort' })).toBeVisible()
+    await expect(logo.getByRole('img', { name: 'cohort' })).toBeVisible()
     await expect(logo.locator('svg > g')).toHaveCount(6)
     await expect(logo.locator('.logo-draw-guides')).toHaveCount(0)
     await expect(logo.locator('.logo-draw-spec span')).toHaveText(FINAL_SPEC)

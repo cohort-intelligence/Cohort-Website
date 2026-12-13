@@ -1,5 +1,5 @@
 // Copies product screenshots, brand files and vendor marks from a sibling
-// checkout of the Cohort desktop repository into src/assets/. The copies are
+// checkout of the cohort desktop repository into src/assets/. The copies are
 // committed, so CI never needs the desktop repository.
 //
 //   pnpm sync-assets            # reads ../cohort next to this repository
@@ -18,7 +18,7 @@ const vendorLogos = 'src/renderer/providers/vendor-logos'
 const accountLogos = 'src/renderer/providers/account-logos'
 const icons = 'docs/assets/icons'
 
-/** [path in the Cohort repository, path under src/assets] */
+/** [path in the cohort repository, path under src/assets] */
 const files = [
   ['docs/assets/hero-dark.png', 'product/hero-dark.png'],
   ['docs/assets/demo-multi-agent-dark.gif', 'product/demo-multi-agent-dark.gif'],
@@ -47,7 +47,7 @@ const files = [
 try {
   await stat(join(source, identity))
 } catch {
-  console.error(`Cohort repository not found at ${source}. Set COHORT_REPO to its path.`)
+  console.error(`cohort repository not found at ${source}. Set COHORT_REPO to its path.`)
   process.exit(1)
 }
 
