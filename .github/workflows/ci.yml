@@ -14,20 +14,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build and test
+    name: Test and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm check
-      - run: pnpm test
-      - run: pnpm build
+      - uses: ./.github/actions/verify-web
+      - name: Build production site
+        run: pnpm build
         env:
           SITE_URL: https://cohort-intelligence.github.io
           BASE_PATH: /
