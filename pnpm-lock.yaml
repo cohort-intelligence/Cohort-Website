@@ -24,8 +24,8 @@ importers:
         specifier: 5.3.1
         version: 5.3.1
       '@fontsource/outfit':
-        specifier: 5.3.0
-        version: 5.3.0
+        specifier: 5.3.1
+        version: 5.3.1
       '@lucide/astro':
         specifier: 1.89.0
         version: 1.89.0(astro@7.4.14(@types/node@24.10.1)(yaml@2.9.1))
@@ -333,8 +333,8 @@ packages:
   '@fontsource/dm-mono@5.3.1':
     resolution: {integrity: sha512-yoXra+9ITIeHYnFfAxL99LyS3kbDsELwTDeO4V4S9NejRdZotGggEz40tr/a6zg0CO/pvLqw1FoySRgicng6Wg==}
 
-  '@fontsource/outfit@5.3.0':
-    resolution: {integrity: sha512-0AVHzTTVJSxWDOxPKSfMeHhZeBFDU3cmgrcOb76ZEyhGo0+xgyG3GsLF3h9+X8w0IX7G4jzjJgFQEBiWdX6VgA==}
+  '@fontsource/outfit@5.3.1':
+    resolution: {integrity: sha512-lawNhYEgHNDe6Bm99TPkCOa/rzVN19NAbU5NlM4wo04xpNBI1tguR2kdlRR0v8AldQbgBPyZN5Z9DequdfbVxA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -2230,7 +2230,7 @@ snapshots:
 
   '@fontsource/dm-mono@5.3.1': {}
 
-  '@fontsource/outfit@5.3.0': {}
+  '@fontsource/outfit@5.3.1': {}
 
   '@img/colour@1.1.0':
     optional: true
